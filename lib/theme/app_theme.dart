@@ -4,9 +4,12 @@ class AppTheme {
   static const cream = Color(0xFFF7F2EA);
   static const navy = Color(0xFF1C2B5A);
   static const orange = Color(0xFFFF7A1A);
+  static const muted = Color(0xFF85899A);
+  static const line = Color(0xFFECE5DB);
 
   static final ThemeData lightTheme = ThemeData(
     useMaterial3: true,
+    fontFamily: 'Roboto',
     colorScheme: const ColorScheme(
       brightness: Brightness.light,
       primary: navy,
@@ -25,39 +28,61 @@ class AppTheme {
       foregroundColor: navy,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
+      titleTextStyle: TextStyle(color: navy, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.3),
+    ),
+    textTheme: const TextTheme(
+      headlineLarge: TextStyle(color: navy, fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: -.8),
+      headlineMedium: TextStyle(color: navy, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: -.6),
+      titleLarge: TextStyle(color: navy, fontSize: 18, fontWeight: FontWeight.w900),
+      titleMedium: TextStyle(color: navy, fontSize: 15, fontWeight: FontWeight.w800),
+      bodyLarge: TextStyle(color: navy, fontSize: 14),
+      bodyMedium: TextStyle(color: navy, fontSize: 13),
+      bodySmall: TextStyle(color: muted, fontSize: 11),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: orange,
       foregroundColor: Colors.white,
+      elevation: 4,
+      shape: StadiumBorder(),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: cream,
-      indicatorColor: navy.withValues(alpha: 0.10),
-      labelTextStyle: WidgetStateProperty.all(
-        const TextStyle(color: navy, fontWeight: FontWeight.w600),
-      ),
+      backgroundColor: Colors.white,
+      indicatorColor: orange.withValues(alpha: .13),
+      labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+        color: navy,
+        fontSize: 11,
+        fontWeight: states.contains(WidgetState.selected) ? FontWeight.w900 : FontWeight.w600,
+      )),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
-      labelStyle: const TextStyle(color: navy),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFE4DACE)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFE4DACE)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: orange, width: 1.6),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+      labelStyle: const TextStyle(color: navy, fontSize: 13, fontWeight: FontWeight.w600),
+      hintStyle: const TextStyle(color: muted, fontSize: 13),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: line)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: line)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: orange, width: 1.7)),
+      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFB3261E))),
+      focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFB3261E), width: 1.5)),
+    ),
+    cardTheme: const CardThemeData(color: Colors.white, elevation: 0, margin: EdgeInsets.zero),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: navy,
+        foregroundColor: Colors.white,
+        minimumSize: const Size.fromHeight(52),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
       ),
     ),
-    cardTheme: const CardThemeData(
-      color: Colors.white,
-      elevation: 0,
-      margin: EdgeInsets.zero,
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: navy,
+        side: const BorderSide(color: line),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        minimumSize: const Size.fromHeight(48),
+      ),
     ),
   );
 }
