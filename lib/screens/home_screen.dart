@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/ledger_entry.dart';
+import '../theme/app_theme.dart';
 import '../providers/ledger_provider.dart';
 import '../providers/debt_provider.dart';
 import 'add_transaction_screen.dart';
@@ -63,12 +64,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Widget overview(double income, double expense, double lent, List<LedgerEntry> entries) {
     return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 100), children: [
-      const Text('YOUR MONEY, CLEARLY.', style: TextStyle(letterSpacing: 1.7, fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF687B75))),
+      const Text('YOUR MONEY, CLEARLY.', style: TextStyle(letterSpacing: 1.7, fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.navy)),
       const SizedBox(height: 14),
       Container(
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFF173F35), Color(0xFF2E6655)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          gradient: const LinearGradient(colors: [AppTheme.navy, Color(0xFF34477D)], begin: Alignment.topLeft, end: Alignment.bottomRight),
           borderRadius: BorderRadius.circular(24),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -109,12 +110,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Widget smallCard(String label, String value, IconData icon) => Container(
     padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE8ECE9))),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE9E1D6))),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, color: const Color(0xFF287A58)),
+      Icon(icon, color: const AppTheme.navy),
       const SizedBox(height: 12),
       Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-      Text(label, style: const TextStyle(color: Color(0xFF78827D), fontSize: 12)),
+      Text(label, style: const TextStyle(color: Color(0xFF68718A), fontSize: 12)),
     ]),
   );
 
@@ -133,11 +134,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final positive = e.type == 'income';
     return Card(
       color: Colors.white, elevation: 0, margin: const EdgeInsets.only(bottom: 9),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFE9EEEB))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFE9E1D6))),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: positive ? const Color(0xFFE5F3EC) : const Color(0xFFFCECE9),
-          child: Icon(positive ? Icons.south_west : Icons.north_east, color: positive ? const Color(0xFF287A58) : const Color(0xFFB85A4D)),
+          backgroundColor: positive ? const Color(0xFFECEFF7) : const Color(0xFFFFE9D9),
+          child: Icon(positive ? Icons.south_west : Icons.north_east, color: positive ? const Color(0xFF287A58) : const AppTheme.orange),
         ),
         title: Text(e.title, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(e.category + ' · ' + e.date.day.toString() + '/' + e.date.month.toString() + '/' + e.date.year.toString()),
@@ -185,7 +186,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE9EEEB))),
     child: ListTile(
       contentPadding: const EdgeInsets.all(16),
-      leading: CircleAvatar(backgroundColor: const Color(0xFFEAF1ED), child: Icon(icon, color: const Color(0xFF245443))),
+      leading: CircleAvatar(backgroundColor: const Color(0xFFECEFF7), child: Icon(icon, color: const AppTheme.navy)),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
       subtitle: Text(description + '\nComing in the next development step'),
       isThreeLine: true,
@@ -196,7 +197,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     padding: const EdgeInsets.all(26),
     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
     child: Column(children: [
-      const Icon(Icons.auto_awesome_outlined, size: 34, color: Color(0xFF8A9A92)),
+      const Icon(Icons.auto_awesome_outlined, size: 34, color: Color(0xFF7C86A0)),
       const SizedBox(height: 12),
       Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 5),
