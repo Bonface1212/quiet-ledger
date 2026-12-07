@@ -1,65 +1,312 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/ledger_entry.dart';
+import '../theme/app_theme.dart';
+import '../providers/ledger_provider.dart';
 import '../providers/debt_provider.dart';
+import 'add_transaction_screen.dart';
 import 'add_debt_screen.dart';
-import 'debt_detail_screen.dart';
-import '../models/debt.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  int tab = 0;
+  String money(double n) {
+    final raw = n.round().toString();
+    return 'KSh ' + raw.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
+  }
+
+  String get greeting {
+    final h = DateTime.now().hour;
+    return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  }
+
+  String get monthName {
+    const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    return months[DateTime.now().month - 1];
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final entries = ref.watch(ledgerEntriesProvider);
     final debts = ref.watch(debtListProvider);
+    final now = DateTime.now();
+    final month = entries.where((e) => e.date.year == now.year && e.date.month == now.month).toList();
+    final income = month.where((e) => e.type == 'income').fold<double>(0, (s,e) => s + e.amount);
+    final expense = month.where((e) => e.type == 'expense').fold<double>(0, (s,e) => s + e.amount);
+    final lent = debts.where((d) => !d.isSettled && d.type == 'money').fold<double>(0, (s,d) => s + (d.amount ?? 0));
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Quiet Ledger'),
-        centerTitle: false,
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AddDebtScreen()),
-          );
-        },
-        child: const Icon(Icons.add),
-      ),
-      body: debts.isEmpty
-          ? const Center(
-        child: Text(
-          'No debts yet.\nTap + to add one.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 16),
-        ),
-      )
-          : ListView.builder(
-        itemCount: debts.length,
-        itemBuilder: (context, index) {
-          Debt debt = debts[index];
-          return ListTile(
-            title: Text(debt.personName),
-            subtitle: Text(
-              debt.type == 'money'
-                  ? 'Amount: \$${debt.amount?.toStringAsFixed(2) ?? '0.00'}'
-                  : 'Item: ${debt.itemName ?? ''}',
-            ),
-            trailing: Icon(
-              debt.isSettled ? Icons.check_circle : Icons.pending,
-              color: debt.isSettled ? Colors.green : Colors.orange,
-            ),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => DebtDetailScreen(debt: debt),
-                ),
-              );
-            },
-          );
-        },
+      backgroundColor: AppTheme.cream,
+      body: SafeArea(child: IndexedStack(index: tab, children: [
+        overview(income, expense, lent, entries, month.length),
+        activity(entries),
+        debtPage(debts, lent),
+        plans(income, expense),
+      ])),
+      floatingActionButton: tab == 0 || tab == 1
+          ? FloatingActionButton.extended(onPressed: addTransaction, backgroundColor: AppTheme.orange, foregroundColor: Colors.white, icon: const Icon(Icons.add_rounded), label: const Text('New transaction', style: TextStyle(fontWeight: FontWeight.w800)))
+          : tab == 2
+              ? FloatingActionButton.extended(onPressed: addDebt, backgroundColor: AppTheme.orange, foregroundColor: Colors.white, icon: const Icon(Icons.person_add_alt_1_rounded), label: const Text('Add a record', style: TextStyle(fontWeight: FontWeight.w800)))
+              : null,
+      bottomNavigationBar: NavigationBar(
+        height: 72, backgroundColor: Colors.white,
+        indicatorColor: AppTheme.orange.withValues(alpha: .13),
+        selectedIndex: tab, onDestinationSelected: (v) => setState(() => tab = v),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.swap_vert_rounded), label: 'Activity'),
+          NavigationDestination(icon: Icon(Icons.handshake_outlined), label: 'People'),
+          NavigationDestination(icon: Icon(Icons.flag_outlined), label: 'Plans'),
+        ],
       ),
     );
   }
+
+  void addTransaction() => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddTransactionScreen()));
+  void addDebt() => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddDebtScreen()));
+
+  Widget overview(double income, double expense, double lent, List<LedgerEntry> entries, int monthCount) {
+    final recent = [...entries]..sort((a,b) => b.date.compareTo(a.date));
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 112), children: [
+      Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(greeting, style: const TextStyle(color: Color(0xFF85899A), fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          const Text('Let’s get you\nfinancially clear.', style: TextStyle(color: AppTheme.navy, fontSize: 26, height: 1.1, fontWeight: FontWeight.w900, letterSpacing: -.8)),
+        ])),
+        Container(width: 48, height: 48, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFECE5DB))), child: const Icon(Icons.account_balance_wallet_rounded, color: AppTheme.navy)),
+      ]),
+      const SizedBox(height: 23),
+      _balanceCard(income - expense, income, expense),
+      const SizedBox(height: 23),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        const Text('Your money at a glance', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 17)),
+        Text(monthName, style: const TextStyle(color: Color(0xFF85899A), fontSize: 11, fontWeight: FontWeight.w700)),
+      ]),
+      const SizedBox(height: 12),
+      _flowCard(income, expense),
+      const SizedBox(height: 23),
+      const Text('Make a move', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 17)),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(child: _action(Icons.south_west_rounded, 'Add income', 'Money in', const Color(0xFFE8F1E9), const Color(0xFF287A58))),
+        const SizedBox(width: 9),
+        Expanded(child: _action(Icons.north_east_rounded, 'Add expense', 'Money out', const Color(0xFFFFE9D9), AppTheme.orange)),
+        const SizedBox(width: 9),
+        Expanded(child: _action(Icons.handshake_outlined, 'Lend / owe', 'People', const Color(0xFFE9ECF6), AppTheme.navy, onTap: addDebt)),
+      ]),
+      const SizedBox(height: 23),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        const Text('Latest movements', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 17)),
+        TextButton(onPressed: () => setState(() => tab = 1), child: const Text('View all', style: TextStyle(color: AppTheme.orange, fontWeight: FontWeight.w800))),
+      ]),
+      if (recent.isEmpty) _empty('Your story starts here', 'Add your first income or expense and Quiet Ledger will bring your money into focus.')
+      else ...recent.take(4).map(_entryTile),
+      const SizedBox(height: 10),
+      Container(padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: const Color(0xFFFFF0E4), borderRadius: BorderRadius.circular(18)), child: Row(children: [
+        const Icon(Icons.lightbulb_outline_rounded, color: AppTheme.orange),
+        const SizedBox(width: 11),
+        Expanded(child: Text('$monthCount entries this month · ' + money(lent) + ' still lent out', style: const TextStyle(color: AppTheme.navy, fontSize: 11, fontWeight: FontWeight.w700))),
+      ])),
+    ]);
+  }
+
+  Widget _balanceCard(double net, double income, double expense) => Container(
+    clipBehavior: Clip.antiAlias, padding: const EdgeInsets.all(22),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(colors: [Color(0xFF17244D), AppTheme.navy, Color(0xFF34477D)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      borderRadius: BorderRadius.circular(27),
+      boxShadow: [BoxShadow(color: AppTheme.navy.withValues(alpha: .18), blurRadius: 22, offset: const Offset(0,10))],
+    ),
+    child: Stack(children: [
+      Positioned(right: -42, top: -55, child: Container(width: 170, height: 170, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: .08), width: 24)))),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [const Icon(Icons.auto_graph_rounded, color: AppTheme.orange, size: 18), const SizedBox(width: 8), const Text('MONTHLY CASH FLOW', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5)), const Spacer(), Text(monthName, style: const TextStyle(color: Colors.white70, fontSize: 10))]),
+        const SizedBox(height: 19),
+        Text((net < 0 ? '−' : '') + money(net.abs()), style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -1)),
+        const SizedBox(height: 6),
+        Text(net >= 0 ? 'You’re in the positive this month' : 'You’ve spent more than you’ve earned', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+        const SizedBox(height: 22),
+        Container(height: 1, color: Colors.white.withValues(alpha: .16)),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: _metric('MONEY IN', income, Icons.south_west_rounded, const Color(0xFF9DE0B7))),
+          Container(width: 1, height: 34, color: Colors.white24),
+          const SizedBox(width: 16),
+          Expanded(child: _metric('MONEY OUT', expense, Icons.north_east_rounded, const Color(0xFFFFB37C))),
+        ]),
+      ]),
+    ]),
+  );
+
+  Widget _metric(String label, double value, IconData icon, Color tint) => Row(children: [
+    Icon(icon, color: tint, size: 17), const SizedBox(width: 8),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(color: Colors.white60, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .8)),
+      const SizedBox(height: 4),
+      Text(money(value), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+    ])),
+  ]);
+
+  Widget _flowCard(double income, double expense) {
+    final total = income + expense;
+    final inFlex = total == 0 ? 1 : (income / total * 1000).round().clamp(1,1000);
+    final outFlex = total == 0 ? 1 : (expense / total * 1000).round().clamp(1,1000);
+    return Container(padding: const EdgeInsets.all(17), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(21), border: Border.all(color: const Color(0xFFECE5DB))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Where it stands', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 13)),
+      const SizedBox(height: 14),
+      ClipRRect(borderRadius: BorderRadius.circular(20), child: SizedBox(height: 9, child: Row(children: [
+        Expanded(flex: inFlex, child: Container(color: const Color(0xFF4E9B72))),
+        Expanded(flex: outFlex, child: Container(color: AppTheme.orange)),
+      ]))),
+      const SizedBox(height: 15),
+      Row(children: [
+        Expanded(child: _legend('Income', income, const Color(0xFF4E9B72))),
+        Expanded(child: _legend('Expenses', expense, AppTheme.orange)),
+      ]),
+    ]));
+  }
+
+  Widget _legend(String label, double value, Color color) => Row(children: [
+    Container(width: 9, height: 9, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+    const SizedBox(width: 7),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(color: Color(0xFF85899A), fontSize: 10)),
+      const SizedBox(height: 3),
+      Text(money(value), style: const TextStyle(color: AppTheme.navy, fontSize: 13, fontWeight: FontWeight.w900)),
+    ])),
+  ]);
+
+  Widget _action(IconData icon, String title, String sub, Color bg, Color fg, {VoidCallback? onTap}) => InkWell(
+    onTap: onTap ?? addTransaction, borderRadius: BorderRadius.circular(18),
+    child: Container(padding: const EdgeInsets.fromLTRB(10,12,7,12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFECE5DB))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Container(width: 34, height: 34, decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: fg, size: 18)),
+      const SizedBox(height: 10),
+      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.navy, fontSize: 10, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 3),
+      Text(sub, style: const TextStyle(color: Color(0xFF9295A1), fontSize: 9)),
+    ])),
+  );
+
+  Widget activity(List<LedgerEntry> entries) {
+    final sorted = [...entries]..sort((a,b) => b.date.compareTo(a.date));
+    final income = entries.where((e) => e.type == 'income').fold<double>(0,(s,e)=>s+e.amount);
+    final expense = entries.where((e) => e.type == 'expense').fold<double>(0,(s,e)=>s+e.amount);
+    return ListView(padding: const EdgeInsets.fromLTRB(20,24,20,112), children: [
+      _heading('The movement', 'Every shilling has a story.'),
+      const SizedBox(height: 20),
+      Row(children: [
+        Expanded(child: _summary('Total income', money(income), const Color(0xFFE8F1E9), const Color(0xFF287A58))),
+        const SizedBox(width: 10),
+        Expanded(child: _summary('Total expenses', money(expense), const Color(0xFFFFE9D9), AppTheme.orange)),
+      ]),
+      const SizedBox(height: 22),
+      const Text('All transactions', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 16)),
+      const SizedBox(height: 12),
+      if (sorted.isEmpty) _empty('Nothing recorded yet', 'Your income and spending will appear here once you add them.')
+      else ...sorted.map(_entryTile),
+    ]);
+  }
+
+  Widget _entryTile(LedgerEntry e) {
+    final positive = e.type == 'income';
+    final color = positive ? const Color(0xFF287A58) : AppTheme.orange;
+    return Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFECE5DB))), child: Row(children: [
+      Container(width: 42, height: 42, decoration: BoxDecoration(color: color.withValues(alpha: .10), borderRadius: BorderRadius.circular(14)), child: Icon(positive ? Icons.south_west_rounded : Icons.north_east_rounded, color: color, size: 19)),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 13)),
+        const SizedBox(height: 4),
+        Text(e.category + ' · ' + e.date.day.toString() + '/' + e.date.month.toString() + '/' + e.date.year.toString(), style: const TextStyle(color: Color(0xFF9295A1), fontSize: 10)),
+      ])),
+      const SizedBox(width: 6),
+      Text((positive ? '+' : '−') + money(e.amount), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 11)),
+    ]));
+  }
+
+  Widget debtPage(List debts, double lent) => ListView(padding: const EdgeInsets.fromLTRB(20,24,20,112), children: [
+    _heading('People & promises', 'Keep track of what you lend and borrow.'),
+    const SizedBox(height: 20),
+    Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: AppTheme.navy, borderRadius: BorderRadius.circular(23)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('MONEY STILL OUT THERE', style: TextStyle(color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+      const SizedBox(height: 9),
+      Text(money(lent), style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 5),
+      const Text('Outstanding money you have lent', style: TextStyle(color: Colors.white70, fontSize: 11)),
+    ])),
+    const SizedBox(height: 20),
+    const Text('Your records', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 16)),
+    const SizedBox(height: 10),
+    if (debts.isEmpty) _empty('No records yet', 'Add money or items you have lent to someone.')
+    else ...debts.map((d) => Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFECE5DB))), child: Row(children: [
+      Container(width: 42, height: 42, decoration: BoxDecoration(color: d.isSettled ? const Color(0xFFE8F1E9) : const Color(0xFFFFF0E4), borderRadius: BorderRadius.circular(14)), child: Icon(d.isSettled ? Icons.check_rounded : Icons.hourglass_top_rounded, color: d.isSettled ? const Color(0xFF287A58) : AppTheme.orange)),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(d.personName, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 13)),
+        const SizedBox(height: 4),
+        Text(d.type == 'money' ? money(d.amount ?? 0) : (d.itemName ?? 'Item'), style: const TextStyle(color: Color(0xFF85899A), fontSize: 11)),
+      ])),
+      Text(d.isSettled ? 'Settled' : 'Pending', style: TextStyle(color: d.isSettled ? const Color(0xFF287A58) : AppTheme.orange, fontWeight: FontWeight.w800, fontSize: 10)),
+    ]))),
+  ]);
+
+  Widget plans(double income, double expense) => ListView(padding: const EdgeInsets.fromLTRB(20,24,20,40), children: [
+    _heading('Make it happen', 'Give your money somewhere to go.'),
+    const SizedBox(height: 20),
+    Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(gradient: const LinearGradient(colors: [AppTheme.navy, Color(0xFF34477D)]), borderRadius: BorderRadius.circular(23)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Icon(Icons.flag_rounded, color: AppTheme.orange, size: 25),
+      const SizedBox(height: 15),
+      const Text('Small steps. Real progress.', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 6),
+      const Text('Build a plan for your next milestone and make every decision count.', style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.5)),
+    ])),
+    const SizedBox(height: 16),
+    _plan(Icons.pie_chart_rounded, 'Spending plans', 'Set a limit for the things you spend on.', 'BUDGETS', const Color(0xFFFFE9D9), AppTheme.orange),
+    const SizedBox(height: 10),
+    _plan(Icons.savings_rounded, 'Savings targets', 'Turn a goal into a steady habit.', 'GOALS', const Color(0xFFE8F1E9), const Color(0xFF287A58)),
+    const SizedBox(height: 18),
+    Container(padding: const EdgeInsets.all(17), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(19), border: Border.all(color: const Color(0xFFECE5DB))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Your recorded cash position', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 12)),
+      const SizedBox(height: 8),
+      Text(money(income-expense), style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 22)),
+      const SizedBox(height: 4),
+      const Text('This month’s income minus expenses. Not a bank balance.', style: TextStyle(color: Color(0xFF9295A1), fontSize: 10)),
+    ])),
+  ]);
+
+  Widget _heading(String title, String subtitle) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(title, style: const TextStyle(color: AppTheme.navy, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.8)),
+    const SizedBox(height: 5),
+    Text(subtitle, style: const TextStyle(color: Color(0xFF85899A), fontSize: 12)),
+  ]);
+
+  Widget _summary(String title, String value, Color bg, Color fg) => Container(padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(title, style: TextStyle(color: fg.withValues(alpha: .8), fontSize: 10, fontWeight: FontWeight.w700)),
+    const SizedBox(height: 8),
+    Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.w900)),
+  ]));
+
+  Widget _plan(IconData icon, String title, String subtitle, String tag, Color bg, Color fg) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(19), border: Border.all(color: const Color(0xFFECE5DB))), child: Row(children: [
+    Container(width: 46, height: 46, decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(15)), child: Icon(icon, color: fg)),
+    const SizedBox(width: 13),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 13)),
+      const SizedBox(height: 4),
+      Text(subtitle, style: const TextStyle(color: Color(0xFF85899A), fontSize: 10)),
+    ])),
+    Text(tag, style: TextStyle(color: fg, fontWeight: FontWeight.w900, fontSize: 9, letterSpacing: 1)),
+  ]));
+
+  Widget _empty(String title, String message) => Container(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFECE5DB))), child: Column(children: [
+    Container(width: 54, height: 54, decoration: BoxDecoration(color: AppTheme.orange.withValues(alpha: .12), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.auto_awesome_rounded, color: AppTheme.orange, size: 25)),
+    const SizedBox(height: 13),
+    Text(title, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 14)),
+    const SizedBox(height: 6),
+    Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF85899A), fontSize: 11, height: 1.5)),
+  ]));
 }
