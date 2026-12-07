@@ -17,7 +17,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   int tab = 0;
   String money(double n) {
     final raw = n.round().toString();
-    return 'KSh ' + raw.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
+    return 'KSh ${raw.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',')}';
   }
 
   String get greeting {
@@ -111,7 +111,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       Container(padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: const Color(0xFFFFF0E4), borderRadius: BorderRadius.circular(18)), child: Row(children: [
         const Icon(Icons.lightbulb_outline_rounded, color: AppTheme.orange),
         const SizedBox(width: 11),
-        Expanded(child: Text('$monthCount entries this month · ' + money(lent) + ' still lent out', style: const TextStyle(color: AppTheme.navy, fontSize: 11, fontWeight: FontWeight.w700))),
+        Expanded(child: Text('$monthCount entries this month · ${money(lent)} still lent out', style: const TextStyle(color: AppTheme.navy, fontSize: 11, fontWeight: FontWeight.w700))),
       ])),
     ]);
   }
@@ -222,7 +222,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 13)),
         const SizedBox(height: 4),
-        Text(e.category + ' · ' + e.date.day.toString() + '/' + e.date.month.toString() + '/' + e.date.year.toString(), style: const TextStyle(color: Color(0xFF9295A1), fontSize: 10)),
+        Text('${e.category} · ${e.date.day}/${e.date.month}/${e.date.year}', style: const TextStyle(color: Color(0xFF9295A1), fontSize: 10)),
       ])),
       const SizedBox(width: 6),
       Text((positive ? '+' : '−') + money(e.amount), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 11)),
