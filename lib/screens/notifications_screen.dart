@@ -15,6 +15,7 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   late final FinanceWorkspaceService service;
+  String filter = 'all';
 
   @override
   void initState() {
@@ -28,7 +29,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = service.notifications;
+    final allItems = service.notifications;
+    final items = filter == 'unread' ? allItems.where((item) => item['read'] != true).toList() : allItems;
     return Scaffold(
       backgroundColor: AppTheme.cream,
       appBar: AppBar(
@@ -45,7 +47,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ],
       ),
-      body: items.isEmpty
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Row(children: [
+              _filterChip('all', 'All', allItems.length),
+              const SizedBox(width: 8),
+              _filterChip('unread', 'Unread', service.unreadNotificationCount),
+            ]),
+          ),
+          Expanded(child: items.isEmpty
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(28),
@@ -112,6 +124,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 );
               },
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip(String value, String label, int count) {
+    final selected = filter == value;
+    return ChoiceChip(
+      selected: selected,
+      label: Text('$label ($count)'),
+      onSelected: (_) => setState(() => filter = value),
+      selectedColor: AppTheme.orange.withValues(alpha: .18),
+      labelStyle: TextStyle(color: selected ? AppTheme.orange : AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 12),
+      side: BorderSide(color: selected ? AppTheme.orange : AppTheme.line),
+      backgroundColor: Colors.white,
     );
   }
 }
