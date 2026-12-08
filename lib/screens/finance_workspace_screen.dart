@@ -254,7 +254,7 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      initialIndex: widget.initialTab.clamp(0, 7),
+      initialIndex: widget.initialTab.clamp(0, 7).toInt(),
       length: 8,
       child: Scaffold(
         appBar: AppBar(
