@@ -1,134 +1,51 @@
-# 📘 Quiet Ledger
-### You lend. We remember.
+# Quiet Ledger
 
-Quiet Ledger is a simple, private, and offline-first mobile app that helps you remember who owes you, what they owe, and when it was lent — without awkward reminders or social pressure.
+**You lend. You plan. You stay financially clear.**
 
-No accounts.
-No notifications sent to others.
-Just quiet memory.
+Quiet Ledger is an offline-first personal finance manager built with Flutter. It keeps personal financial records on the device and provides tools to understand monthly cash flow, plan spending, save toward goals, track money lent or borrowed, and keep payment dates visible.
 
----
+## Finance workspace
 
-## ✨ Why Quiet Ledger?
+- Record income and expenses with categories, notes, and dates.
+- Edit or delete transactions.
+- Review monthly income, spending, net cash flow, savings rate, and spending by category.
+- Create category budgets and monitor monthly usage and overspending.
+- Create savings goals and record contributions.
+- Track money lent and borrowed, outstanding balances, and individual repayments.
+- Keep a financial calendar with due-date reminders and local device notifications.
+- Automatically archive completed months without deleting the original ledger records.
+- Export the current month or any archived month as a separate PDF statement.
 
-People lend money, items, or favors every day — and forget them just as easily.
+## Monthly records
 
-Quiet Ledger exists to:
-- Help you remember debts calmly
-- Avoid awkward conversations
-- Keep records private and offline
-- Track money and non-monetary items
+At the beginning of a new month, Quiet Ledger closes the previous month into a saved archive when the app is running or next opened. The dashboard starts calculating the new month from its own dated records; prior records remain available in Activity and Monthly Records.
 
-This app does not chase people.
-It simply remembers for you.
+Each PDF includes the month's income and expenses, net cash flow, lending and borrowing balances, repayments, budgets, savings progress, and reminders recorded for that month.
 
----
+PDF export uses the Android share/save sheet, where the user can save a copy to device storage or another supported destination.
 
-## 🚀 Features (MVP)
+## Privacy and storage
 
-- Add people you’ve lent to
-- Track money, items, or favors
-- Automatically store date and time
-- Optional private notes
-- Mark debts as settled
-- Simple summary (total owed / settled)
-- Optional reminders (local only)
-- Works fully offline
+- Financial records are stored locally on the device using Hive.
+- No account or cloud sync is required.
+- Monthly archives remain on the device; users should export PDFs or back up their device before changing or resetting phones.
+- Local reminder notifications are scheduled on the device and are not messages sent to other people.
 
----
+## Technology
 
-## 🔒 Privacy First
+- Flutter / Dart
+- Hive local database
+- Riverpod state management
+- flutter_local_notifications
+- PDF generation and sharing
 
-- No sign-up
-- No cloud sync (by default)
-- No data leaves your phone
-- No ads
-- No trackers
+## Development
 
-Your ledger is your business.
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --debug
+```
 
----
-
-## 🛠️ Tech Stack
-
-- Flutter (Android and iOS)
-- Dart
-- Hive (local database)
-- Material 3
-- flutter_local_notifications (optional reminders)
-
----
-
-## 📱 Supported Platforms
-
-- Android
-- iOS
-- Web (planned)
-- Desktop (planned)
-
----
-
-## 🧭 Project Status
-
-In active development.
-
-Current focus:
-- Core UI screens
-- Local storage
-- Debt lifecycle (add → view → settle)
-
----
-
-## 📂 Project Structure (Planned)
-
-lib/
- ├── main.dart
- ├── models/
- │    └── debt.dart
- ├── screens/
- │    ├── home_screen.dart
- │    ├── add_debt_screen.dart
- │    └── debt_detail_screen.dart
- ├── widgets/
- └── services/
-      └── local_storage.dart
-
----
-
-## 🧪 Running the Project
-
-flutter pub get  
-flutter run
-
-Make sure Flutter SDK is installed and an emulator or device is running.
-
----
-
-## 📌 Vision (Future)
-
-- Smart reminders
-- Export to PDF or CSV
-- App lock (PIN or biometrics)
-- Optional encrypted backup
-- Categories (friends, family, work)
-- Multi-currency support
-
----
-
-## 🤝 Contributing
-
-Ideas, feedback, and contributions are welcome.
-Fork the repo, open issues, or suggest features.
-
----
-
-## 🧠 Philosophy
-
-Not every debt needs a message.
-Some just need to be remembered.
-
----
-
-## 📄 License
-
-MIT License © 2026
+The project is under active development. Run the analysis, tests, and Android build on the target device before treating a release as production-ready.
