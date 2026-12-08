@@ -168,12 +168,13 @@ class FinanceWorkspaceService {
     required String person,
     required String direction,
     required double amount,
+    String? phone,
     DateTime? dueDate,
     String? note,
   }) async {
     final values = _list('loans');
     values.add({
-      'id': _id(), 'person': person, 'direction': direction,
+      'id': _id(), 'person': person, 'phone': phone ?? '', 'direction': direction,
       'amount': amount, 'repaid': 0.0,
       'createdAt': DateTime.now().toIso8601String(),
       'dueDate': dueDate?.toIso8601String(), 'note': note ?? '',
