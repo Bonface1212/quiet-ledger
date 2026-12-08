@@ -1,6 +1,7 @@
 import 'package:hive/hive.dart';
 import '../models/debt.dart';
 import '../models/ledger_entry.dart';
+import 'notification_service.dart';
 
 /// Stores the extended finance workspace as Hive maps so existing user data
 /// and the original Hive adapters remain backward compatible.
@@ -150,12 +151,16 @@ class FinanceWorkspaceService {
     double? amount,
     String? note,
   }) async {
-    final values = reminders;
+    final values = _list('reminders');
+    final id = _id();
     values.add({
-      'id': _id(), 'title': title, 'dueDate': dueDate.toIso8601String(),
+      'id': id, 'title': title, 'dueDate': dueDate.toIso8601String(),
       'amount': amount, 'note': note ?? '', 'completed': false, 'active': true,
     });
     await _save('reminders', values);
+    await NotificationService.scheduleReminder(
+      id: id, title: title, dueDate: dueDate, note: note,
+    );
   }
 
   Future<void> completeReminder(String id, bool completed) async {
@@ -164,6 +169,18 @@ class FinanceWorkspaceService {
     if (index < 0) return;
     values[index]['completed'] = completed;
     await _save('reminders', values);
+    final reminder = values[index];
+    final id = reminder['id'] as String;
+    if (completed) {
+      await NotificationService.cancelReminder(id);
+    } else {
+      await NotificationService.scheduleReminder(
+        id: id,
+        title: reminder['title'] as String,
+        dueDate: DateTime.parse(reminder['dueDate'] as String),
+        note: reminder['note'] as String?,
+      );
+    }
   }
 
   Future<void> deleteReminder(String id) async {
@@ -173,6 +190,7 @@ class FinanceWorkspaceService {
     values[index]['active'] = false;
     values[index]['deletedAt'] = DateTime.now().toIso8601String();
     await _save('reminders', values);
+    await NotificationService.cancelReminder(id);
   }
 
   double spentForCategory(String category, DateTime month) {
