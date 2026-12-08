@@ -108,6 +108,15 @@ class AppTheme {
       surfaceTintColor: Colors.transparent,
       titleTextStyle: TextStyle(color: Color(0xFFF7F2EA), fontSize: 19, fontWeight: FontWeight.w900),
     ),
+    textTheme: const TextTheme(
+      headlineLarge: TextStyle(color: Color(0xFFF7F2EA), fontSize: 28, fontWeight: FontWeight.w900),
+      headlineMedium: TextStyle(color: Color(0xFFF7F2EA), fontSize: 24, fontWeight: FontWeight.w900),
+      titleLarge: TextStyle(color: Color(0xFFF7F2EA), fontSize: 18, fontWeight: FontWeight.w900),
+      titleMedium: TextStyle(color: Color(0xFFF7F2EA), fontSize: 15, fontWeight: FontWeight.w800),
+      bodyLarge: TextStyle(color: Color(0xFFF7F2EA), fontSize: 14),
+      bodyMedium: TextStyle(color: Color(0xFFE0E5EF), fontSize: 13),
+      bodySmall: TextStyle(color: Color(0xFFADB5C7), fontSize: 11),
+    ),
     cardTheme: const CardThemeData(color: Color(0xFF20283D), elevation: 0, margin: EdgeInsets.zero),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
