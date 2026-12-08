@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive/hive.dart';
+import '../models/debt.dart';
+import '../services/finance_workspace_service.dart';
 import '../models/ledger_entry.dart';
 import '../providers/ledger_provider.dart';
 
@@ -123,7 +126,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                             : note.text.trim(),
                       ),
                     );
-                if (context.mounted) Navigator.pop(context);
+                final finance = FinanceWorkspaceService(box: Hive.box<dynamic>(FinanceWorkspaceService.boxName), entries: Hive.box<LedgerEntry>('ledgerEntriesBox'), debts: Hive.box<Debt>('debtsBox'));
+                await finance.addActivityNotification(title: type == 'income' ? 'Income recorded' : 'Expense recorded', body: '${title.text.trim()} · KSh ${double.parse(amount.text).toStringAsFixed(2)} · $category.', type: 'transaction');
+                if (context.mounted) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(type == 'income' ? 'Income saved successfully.' : 'Expense saved successfully.'))); Navigator.pop(context); }
               },
               child: const Padding(
                 padding: EdgeInsets.all(14),

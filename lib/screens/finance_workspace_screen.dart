@@ -125,9 +125,11 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
   }
 
   Future<void> _addLoan() async {
-    final person = await _textDialog('Add a people record', 'Person or institution');
+    final person = await _textDialog('New record', 'Person full name');
     if (person == null || !mounted) return;
-    final amount = await _amountDialog('Record amount', 'Principal (KSh)');
+    final phone = await _textDialog('Phone number', 'Optional contact number') ?? '';
+    if (!mounted) return;
+    final amount = await _amountDialog('Record amount', 'Amount (KSh)');
     if (amount == null || !mounted) return;
     String direction = 'lent';
     final selected = await showDialog<String>(
@@ -152,6 +154,7 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
     );
     await service.addLoan(
       person: person,
+      phone: phone,
       direction: direction,
       amount: amount,
       dueDate: dueDate,
@@ -182,6 +185,8 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
     final amount = await _amountDialog('Record repayment', 'Amount (KSh)', maximum: (principal - repaid).clamp(0, principal).toDouble());
     if (amount == null) return;
     await service.recordRepayment(loan['id'] as String, amount);
+    final remaining = ((loan['amount'] as num).toDouble() - (loan['repaid'] as num).toDouble() - amount).clamp(0, (loan['amount'] as num).toDouble()).toDouble();
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(remaining <= 0.009 ? 'Record settled. The full amount has been repaid. Status: Fully Paid.' : 'Repayment recorded. KSh ${amount.toStringAsFixed(2)} received. KSh ${remaining.toStringAsFixed(2)} remaining. Status: Partially Paid.')));
     refresh();
   }
 
@@ -373,10 +378,18 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
         final repaid = (loan['repaid'] as num).toDouble();
         final outstanding = (amount - repaid).clamp(0, amount).toDouble();
         final repayments = List<Map<String, dynamic>>.from((loan['repayments'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)));
+        final dueValue = loan['dueDate'] as String?;
+        final dueDate = dueValue == null ? null : DateTime.tryParse(dueValue);
+        final today = DateTime.now();
+        final isOverdue = outstanding > 0 && dueDate != null && DateTime(dueDate.year, dueDate.month, dueDate.day).isBefore(DateTime(today.year, today.month, today.day));
+        final status = outstanding <= 0.009 ? 'Fully Paid' : isOverdue ? 'Overdue' : repaid > 0 ? 'Partially Paid' : 'Pending';
+        final statusColor = status == 'Fully Paid' ? const Color(0xFF287A58) : status == 'Overdue' ? Colors.red : status == 'Partially Paid' ? AppTheme.orange : AppTheme.muted;
         return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text('${loan['person']}', style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900))),
             Text(loan['direction'] == 'lent' ? 'YOU LENT' : 'YOU BORROWED', style: const TextStyle(color: AppTheme.muted, fontSize: 9, fontWeight: FontWeight.w900)),
+            const SizedBox(width: 7),
+            Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: statusColor.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)), child: Text(status, style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.w800))),
             IconButton(
               visualDensity: VisualDensity.compact,
               onPressed: () async {
@@ -419,7 +432,7 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
             Text('${repayments.length} repayment record(s)', style: const TextStyle(fontSize: 10, color: AppTheme.muted)),
           ],
           if (outstanding > 0) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => _repay(loan), child: const Text('Record repayment'))),
-          if (outstanding == 0) const Text('Fully repaid', style: TextStyle(color: Color(0xFF287A58), fontWeight: FontWeight.w800, fontSize: 11)),
+          if (outstanding == 0) const Text('This record is settled. No balance remains.', style: TextStyle(color: Color(0xFF287A58), fontWeight: FontWeight.w800, fontSize: 11)),
         ]));
       }),
       if (values.isEmpty) _empty('No lending or borrowing yet', 'Add a record when you lend money or borrow from someone.'),

@@ -58,6 +58,28 @@ class FinanceWorkspaceService {
     await NotificationService.showInstant(id: id, title: title, body: body);
   }
 
+  Future<void> createOverdueNotifications() async {
+    final values = _list('notifications');
+    final existing = values.map((item) => item['referenceId']).whereType<String>().toSet();
+    final today = DateTime.now();
+    for (final loan in loans) {
+      final dueValue = loan['dueDate'] as String?;
+      if (dueValue == null) continue;
+      final due = DateTime.parse(dueValue);
+      final amount = (loan['amount'] as num).toDouble();
+      final repaid = (loan['repaid'] as num).toDouble();
+      final outstanding = (amount - repaid).clamp(0, amount).toDouble();
+      final key = 'overdue-${loan['id']}';
+      if (!due.isBefore(DateTime(today.year, today.month, today.day)) || outstanding <= 0 || existing.contains(key)) continue;
+      final title = 'Payment overdue';
+      final body = '${loan['person']} has an outstanding balance of KSh ${outstanding.toStringAsFixed(2)}. Due date: ${due.toLocal().toString().split(' ').first}.';
+      values.add({'id': _id(), 'title': title, 'body': body, 'type': 'overdue', 'createdAt': DateTime.now().toIso8601String(), 'read': false, 'referenceId': key});
+      await NotificationService.showInstant(id: _id(), title: title, body: body);
+      existing.add(key);
+    }
+    await _save('notifications', values);
+  }
+
   Future<void> markNotificationRead(String id) async {
     final values = _list('notifications');
     final index = values.indexWhere((item) => item['id'] == id);
@@ -88,6 +110,7 @@ class FinanceWorkspaceService {
       'createdAt': DateTime.now().toIso8601String(), 'active': true,
     });
     await _save('budgets', values);
+    await addActivityNotification(title: 'Budget created', body: '$name budget set for KSh ${limit.toStringAsFixed(2)} in $category.', type: 'budget');
   }
 
   Future<void> deleteBudget(String id) async {
@@ -115,6 +138,7 @@ class FinanceWorkspaceService {
       'active': true,
     });
     await _save('goals', values);
+    await addActivityNotification(title: 'Savings goal created', body: '$name goal created with a target of KSh ${target.toStringAsFixed(2)}.', type: 'goal');
   }
 
   Future<void> contributeToGoal(String id, double amount) async {
@@ -128,6 +152,7 @@ class FinanceWorkspaceService {
     contributions.add({'amount': amount, 'date': DateTime.now().toIso8601String()});
     values[index]['contributions'] = contributions;
     await _save('goals', values);
+    await addActivityNotification(title: 'Savings contribution added', body: 'KSh ${amount.toStringAsFixed(2)} added to ${values[index]['name']}.', type: 'goal');
   }
 
   Future<void> deleteGoal(String id) async {
@@ -143,12 +168,13 @@ class FinanceWorkspaceService {
     required String person,
     required String direction,
     required double amount,
+    String? phone,
     DateTime? dueDate,
     String? note,
   }) async {
     final values = _list('loans');
     values.add({
-      'id': _id(), 'person': person, 'direction': direction,
+      'id': _id(), 'person': person, 'phone': phone ?? '', 'direction': direction,
       'amount': amount, 'repaid': 0.0,
       'createdAt': DateTime.now().toIso8601String(),
       'dueDate': dueDate?.toIso8601String(), 'note': note ?? '',
@@ -195,8 +221,8 @@ class FinanceWorkspaceService {
     final remaining = (principal - repaid - amount).clamp(0, principal).toDouble();
     final fullyRepaid = remaining <= 0.009;
     await addActivityNotification(
-      title: fullyRepaid ? 'Loan fully repaid' : 'Repayment received',
-      body: 'KSh ${amount.toStringAsFixed(2)} recorded for ${loan['person']}. Remaining: KSh ${remaining.toStringAsFixed(2)}.',
+      title: fullyRepaid ? 'Record settled' : 'Repayment received',
+      body: fullyRepaid ? 'The full KSh ${principal.toStringAsFixed(2)} for ${loan['person']} has been repaid. Remaining balance: KSh 0.00. Status: Fully Paid.' : 'KSh ${amount.toStringAsFixed(2)} received from ${loan['person']}. KSh ${remaining.toStringAsFixed(2)} remaining. Status: Partially Paid.',
       type: 'repayment',
     );
   }
@@ -223,6 +249,7 @@ class FinanceWorkspaceService {
       'amount': amount, 'note': note ?? '', 'completed': false, 'active': true,
     });
     await _save('reminders', values);
+    await addActivityNotification(title: 'Reminder created', body: '$title scheduled for ${dueDate.toLocal().toString().split(' ').first}.', type: 'reminder');
     await NotificationService.scheduleReminder(
       id: id, title: title, dueDate: dueDate, note: note,
     );

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive/hive.dart';
+import '../services/finance_workspace_service.dart';
 import '../models/debt.dart';
+import '../models/ledger_entry.dart';
 import '../providers/debt_provider.dart';
 
 class AddDebtScreen extends ConsumerStatefulWidget {
@@ -84,7 +87,7 @@ class _AddDebtScreenState extends ConsumerState<AddDebtScreen> {
               ),
               const SizedBox(height: 32),
               ElevatedButton(
-                onPressed: () {
+                onPressed: () async {
                   if (_formKey.currentState!.validate()) {
                     final debt = Debt(
                       personName: _nameController.text,
@@ -99,7 +102,9 @@ class _AddDebtScreenState extends ConsumerState<AddDebtScreen> {
                           : _notesController.text,
                     );
                     ref.read(debtListProvider.notifier).addDebt(debt);
-                    Navigator.pop(context);
+                    final finance = FinanceWorkspaceService(box: Hive.box<dynamic>(FinanceWorkspaceService.boxName), entries: Hive.box<LedgerEntry>('ledgerEntriesBox'), debts: Hive.box<Debt>('debtsBox'));
+                    await finance.addActivityNotification(title: 'New lending record', body: '${_nameController.text.trim()} · ${_type == 'money' ? 'KSh ${_amountController.text.trim()}' : _itemController.text.trim()} recorded. Status: Pending.', type: 'loan');
+                    if (context.mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Record saved successfully. Status: Pending.'))); Navigator.pop(context); }
                   }
                 },
                 child: const Text('Add Debt'),
