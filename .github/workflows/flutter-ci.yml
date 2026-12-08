@@ -32,4 +32,6 @@ jobs:
       - name: Run tests
         run: flutter test
       - name: Build Android debug APK
-        run: flutter build apk --debug
+        run: |
+          sed -i '/^org.gradle.java.home=/d' android/gradle.properties
+          flutter build apk --debug
