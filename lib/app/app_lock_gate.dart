@@ -81,9 +81,13 @@ class _AppLockGateState extends State<AppLockGate>
   @override
   Widget build(BuildContext context) {
     if (unlocked || !AppLockService.isEnabled) return widget.child;
-    return Scaffold(
-      backgroundColor: AppTheme.cream,
-      body: SafeArea(
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        Scaffold(
+          backgroundColor: AppTheme.cream,
+          body: SafeArea(
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(28),
@@ -145,7 +149,9 @@ class _AppLockGateState extends State<AppLockGate>
             ),
           ),
         ),
-      ),
+          ),
+        ),
+      ],
     );
   }
 }
