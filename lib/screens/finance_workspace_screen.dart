@@ -392,7 +392,7 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
       ...selected.map((item) => _panel(Row(children: [
         Checkbox(value: item['completed'] == true, onChanged: (value) async {
           await service.completeReminder(item['id'] as String, value ?? false); refresh();
-        })),
+        }),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${item['title']}', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, decoration: item['completed'] == true ? TextDecoration.lineThrough : null)),
           Text(item['amount'] == null ? 'No amount attached' : money(item['amount'] as num), style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
