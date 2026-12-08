@@ -85,4 +85,44 @@ class AppTheme {
       ),
     ),
   );
+
+  static final ThemeData darkTheme = lightTheme.copyWith(
+    brightness: Brightness.dark,
+    colorScheme: const ColorScheme(
+      brightness: Brightness.dark,
+      primary: Color(0xFFFFA45C),
+      onPrimary: Color(0xFF1B2442),
+      secondary: orange,
+      onSecondary: Colors.white,
+      error: Color(0xFFFF8A80),
+      onError: Color(0xFF3B0808),
+      surface: Color(0xFF20283D),
+      onSurface: Color(0xFFF7F2EA),
+    ),
+    scaffoldBackgroundColor: const Color(0xFF111827),
+    appBarTheme: const AppBarTheme(
+      centerTitle: false,
+      backgroundColor: Color(0xFF111827),
+      foregroundColor: Color(0xFFF7F2EA),
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: TextStyle(color: Color(0xFFF7F2EA), fontSize: 19, fontWeight: FontWeight.w900),
+    ),
+    cardTheme: const CardThemeData(color: Color(0xFF20283D), elevation: 0, margin: EdgeInsets.zero),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: const Color(0xFF20283D),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+      labelStyle: const TextStyle(color: Color(0xFFF7F2EA), fontSize: 13, fontWeight: FontWeight.w600),
+      hintStyle: const TextStyle(color: Color(0xFFADB5C7), fontSize: 13),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF3B4660))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF3B4660))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: orange, width: 1.7)),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: const Color(0xFF20283D),
+      indicatorColor: orange.withValues(alpha: .2),
+      labelTextStyle: WidgetStateProperty.all(const TextStyle(color: Color(0xFFF7F2EA), fontSize: 11, fontWeight: FontWeight.w700)),
+    ),
+  );
 }
