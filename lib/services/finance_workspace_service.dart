@@ -283,7 +283,7 @@ class FinanceWorkspaceService {
           final created = DateTime.parse(item['createdAt'] as String);
           final deletedAt = item['deletedAt'] as String?;
           return created.isBefore(monthEnd) &&
-            (deletedAt == null || DateTime.parse(deletedAt).isAfter(monthEnd));
+            (deletedAt == null || !DateTime.parse(deletedAt).isBefore(cursor));
         }).map((item) {
           final allContributions = List<Map<String, dynamic>>.from(
             (item['contributions'] as List? ?? []).map((value) => Map<String, dynamic>.from(value as Map)),
