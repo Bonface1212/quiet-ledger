@@ -10,6 +10,8 @@ import '../providers/debt_provider.dart';
 import 'add_transaction_screen.dart';
 import 'add_debt_screen.dart';
 import 'finance_workspace_screen.dart';
+import 'notifications_screen.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'edit_transaction_screen.dart';
 import '../services/finance_workspace_service.dart';
 
@@ -127,7 +129,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
           const SizedBox(height: 4),
           const Text('Let’s get you\nfinancially clear.', style: TextStyle(color: AppTheme.navy, fontSize: 26, height: 1.1, fontWeight: FontWeight.w900, letterSpacing: -.8)),
         ])),
-        Container(width: 48, height: 48, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFECE5DB))), child: const Icon(Icons.account_balance_wallet_rounded, color: AppTheme.navy)),
+        ValueListenableBuilder(
+          valueListenable: Hive.box<dynamic>(FinanceWorkspaceService.boxName).listenable(),
+          builder: (context, box, _) {
+            final alerts = (box.get('notifications', defaultValue: <dynamic>[]) as List)
+                .where((item) => (item as Map)['read'] != true).length;
+            return InkWell(
+              borderRadius: BorderRadius.circular(17),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFECE5DB))),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  const Center(child: Icon(Icons.notifications_none_rounded, color: AppTheme.navy)),
+                  if (alerts > 0) Positioned(
+                    right: -4, top: -4,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      decoration: const BoxDecoration(color: AppTheme.orange, shape: BoxShape.circle),
+                      child: Text(alerts > 99 ? '99+' : '$alerts', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                ]),
+              ),
+            );
+          },
+        ),
       ]),
       const SizedBox(height: 23),
       _balanceCard(income - expense, income, expense),

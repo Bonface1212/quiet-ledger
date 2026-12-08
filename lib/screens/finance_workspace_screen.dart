@@ -579,34 +579,19 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
   }
 
   Widget _security() => ListView(padding: const EdgeInsets.all(18), children: [
-    _intro('Keep your records private', 'Use your phone’s fingerprint, face unlock, or screen-lock PIN to protect Quiet Ledger.'),
+    _intro('Your records are protected', 'Quiet Ledger always requires your phone’s built-in authentication before showing financial information.'),
     const SizedBox(height: 14),
     _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        value: appLockEnabled,
-        title: const Text('Require device authentication', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 13)),
-        subtitle: const Text('Lock the app when you leave it and ask for authentication when you return.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
-        onChanged: (enabled) async {
-          try {
-            if (enabled) {
-              final passed = await AppLockService.enable();
-              if (passed && mounted) setState(() => appLockEnabled = true);
-            } else {
-              await AppLockService.disable();
-              if (mounted) setState(() => appLockEnabled = false);
-            }
-          } catch (error) {
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not change app lock: $error')));
-          }
-        },
-      ),
-      const Divider(color: AppTheme.line),
-      const SizedBox(height: 8),
-      const Text('Quiet Ledger uses the security method already configured on your Android device. If biometrics are unavailable, Android may offer your device PIN, pattern, or password.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.5)),
+      const Row(children: [
+        Icon(Icons.verified_user_rounded, color: Color(0xFF287A58), size: 28),
+        SizedBox(width: 10),
+        Expanded(child: Text('Mandatory device lock is active', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 13))),
+      ]),
+      const SizedBox(height: 10),
+      const Text('Authenticate with fingerprint or your device PIN, pattern, or password every time you return to Quiet Ledger after leaving it. This protection cannot be switched off inside the app.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.5)),
     ])),
     const SizedBox(height: 10),
-    const Text('For best protection, also enable a secure screen lock on your phone and keep your backup file in a private location.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.5)),
+    const Text('For best protection, keep a secure screen lock enabled on your phone. Exported backup files are separate from the app lock and should be stored privately.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.5)),
   ]);
 
   Widget _backup() => ListView(padding: const EdgeInsets.all(18), children: [
