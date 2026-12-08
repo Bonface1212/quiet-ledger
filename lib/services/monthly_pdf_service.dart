@@ -27,6 +27,17 @@ class MonthlyPdfService {
     final reminders = List<Map<String, dynamic>>.from(
       (archive['reminders'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)),
     );
+    final repaymentRecords = <Map<String, dynamic>>[];
+    for (final loan in loans) {
+      final events = (loan['repayments'] as List? ?? [])
+          .map((event) => Map<String, dynamic>.from(event as Map));
+      for (final event in events) {
+        repaymentRecords.add({...event, 'person': loan['person'], 'direction': loan['direction']});
+      }
+    }
+    final totalRepaidThisMonth = repaymentRecords.fold<double>(
+      0, (sum, event) => sum + ((event['amount'] as num?)?.toDouble() ?? 0),
+    );
 
     final income = transactions.where((e) => e['type'] == 'income')
         .fold<double>(0, (sum, e) => sum + ((e['amount'] as num?)?.toDouble() ?? 0));
@@ -69,6 +80,7 @@ class MonthlyPdfService {
             _summaryRow('Total borrowing principal', _money(borrowed)),
             _summaryRow('Still owed to you', _money(lentOutstanding)),
             _summaryRow('You still owe', _money(borrowedOutstanding)),
+            _summaryRow('Repayments recorded this month', _money(totalRepaidThisMonth)),
             _summaryRow('Transactions recorded', transactions.length.toString()),
           ],
         ),
@@ -77,11 +89,11 @@ class MonthlyPdfService {
         if (transactions.isEmpty) pw.Text('No transactions recorded for this month.')
         else pw.Table(
           border: pw.TableBorder.all(color: const PdfColor.fromInt(0xFFECE5DB)),
-          columnWidths: {0: const pw.FlexColumnWidth(2.2), 1: const pw.FlexColumnWidth(1.2), 2: const pw.FlexColumnWidth(1), 3: const pw.FlexColumnWidth(1.2)},
+          columnWidths: {0: const pw.FlexColumnWidth(1), 1: const pw.FlexColumnWidth(2.2), 2: const pw.FlexColumnWidth(1.2), 3: const pw.FlexColumnWidth(1), 4: const pw.FlexColumnWidth(1.2)},
           children: [
-            _headerRow(['Description', 'Category', 'Type', 'Amount']),
+            _headerRow(['Date', 'Description', 'Category', 'Type', 'Amount']),
             ...transactions.map((e) => _dataRow([
-              '${e['title'] ?? ''}', '${e['category'] ?? ''}', '${e['type'] ?? ''}', _money(e['amount']),
+              '${e['date'] ?? ''}'.split('T').first, '${e['title'] ?? ''}', '${e['category'] ?? ''}', '${e['type'] ?? ''}', _money(e['amount']),
             ])),
           ],
         ),
@@ -92,9 +104,11 @@ class MonthlyPdfService {
           if (loans.isNotEmpty) pw.Table(
             border: pw.TableBorder.all(color: const PdfColor.fromInt(0xFFECE5DB)),
             children: [
-              _headerRow(['Person', 'Direction', 'Principal', 'Paid this month', 'Outstanding']),
+              _headerRow(['Person', 'Direction', 'Started', 'Due', 'Principal', 'Paid this month', 'Outstanding']),
               ...loans.map((e) => _dataRow([
-                '${e['person'] ?? ''}', '${e['direction'] ?? ''}', _money(e['amount']), _money(e['repaid']), _money(e['outstanding']),
+                '${e['person'] ?? ''}', '${e['direction'] ?? ''}', '${e['createdAt'] ?? ''}'.split('T').first,
+                e['dueDate'] == null ? '—' : '${e['dueDate']}'.split('T').first,
+                _money(e['amount']), _money(e['repaid']), _money(e['outstanding']),
               ])),
             ],
           ),
@@ -104,15 +118,32 @@ class MonthlyPdfService {
             pw.Table(
               border: pw.TableBorder.all(color: const PdfColor.fromInt(0xFFECE5DB)),
               children: [
-                _headerRow(['Person', 'Record', 'Amount / item', 'Status']),
+                _headerRow(['Person', 'Date', 'Record', 'Amount / item', 'Status']),
                 ...people.map((e) => _dataRow([
-                  '${e['person'] ?? ''}', '${e['type'] ?? ''}',
+                  '${e['person'] ?? ''}', '${e['date'] ?? ''}'.split('T').first, '${e['type'] ?? ''}',
                   e['type'] == 'money' ? _money(e['amount']) : '${e['item'] ?? ''}',
                   e['settled'] == true ? 'Settled' : 'Open',
                 ])),
               ],
             ),
           ],
+        ],
+        if (repaymentRecords.isNotEmpty) ...[
+          pw.SizedBox(height: 14),
+          _section('REPAYMENT DETAILS'),
+          pw.Table(
+            border: pw.TableBorder.all(color: const PdfColor.fromInt(0xFFECE5DB)),
+            children: [
+              _headerRow(['Date', 'Person', 'Direction', 'Amount', 'Note']),
+              ...repaymentRecords.map((event) => _dataRow([
+                '${event['date'] ?? ''}'.split('T').first,
+                '${event['person'] ?? ''}',
+                '${event['direction'] ?? ''}',
+                _money(event['amount']),
+                '${event['note'] ?? ''}',
+              ])),
+            ],
+          ),
         ],
         pw.SizedBox(height: 18),
         _section('BUDGETS'),
