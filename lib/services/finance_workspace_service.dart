@@ -30,6 +30,50 @@ class FinanceWorkspaceService {
   List<Map<String, dynamic>> get loans => _list('loans').where((item) => item['active'] != false).toList();
   List<Map<String, dynamic>> get reminders => _list('reminders').where((item) => item['active'] != false).toList();
   List<Map<String, dynamic>> get archives => _list('monthlyArchives');
+  List<Map<String, dynamic>> get notifications {
+    final items = _list('notifications');
+    items.sort((a, b) => (b['createdAt'] as String).compareTo(a['createdAt'] as String));
+    return items;
+  }
+
+  int get unreadNotificationCount =>
+      notifications.where((item) => item['read'] != true).length;
+
+  Future<void> addActivityNotification({
+    required String title,
+    required String body,
+    String type = 'activity',
+  }) async {
+    final id = _id();
+    final values = _list('notifications');
+    values.add({
+      'id': id,
+      'title': title,
+      'body': body,
+      'type': type,
+      'createdAt': DateTime.now().toIso8601String(),
+      'read': false,
+    });
+    await _save('notifications', values);
+    await NotificationService.showInstant(id: id, title: title, body: body);
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    final values = _list('notifications');
+    final index = values.indexWhere((item) => item['id'] == id);
+    if (index < 0) return;
+    values[index]['read'] = true;
+    await _save('notifications', values);
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    final values = _list('notifications');
+    for (final item in values) {
+      item['read'] = true;
+    }
+    await _save('notifications', values);
+  }
+
 
   String _id() => DateTime.now().microsecondsSinceEpoch.toString();
 
@@ -111,6 +155,20 @@ class FinanceWorkspaceService {
       'repayments': <Map<String, dynamic>>[], 'active': true,
     });
     await _save('loans', values);
+    final directionLabel = direction == 'lent' ? 'Money lent' : 'Money borrowed';
+    await addActivityNotification(
+      title: directionLabel,
+      body: 'KSh ${amount.toStringAsFixed(2)} recorded for $person.',
+      type: 'loan',
+    );
+    if (dueDate != null) {
+      await NotificationService.scheduleReminder(
+        id: values.last['id'] as String,
+        title: 'Repayment due: $person',
+        dueDate: dueDate,
+        note: 'A KSh ${amount.toStringAsFixed(2)} repayment is due. Check your Quiet Ledger records.',
+      );
+    }
   }
 
   Future<void> recordRepayment(String id, double amount, {String? note}) async {
@@ -134,6 +192,13 @@ class FinanceWorkspaceService {
     loan['repayments'] = repayments;
     loan['repaid'] = repaid + amount;
     await _save('loans', values);
+    final remaining = (principal - repaid - amount).clamp(0, principal).toDouble();
+    final fullyRepaid = remaining <= 0.009;
+    await addActivityNotification(
+      title: fullyRepaid ? 'Loan fully repaid' : 'Repayment received',
+      body: 'KSh ${amount.toStringAsFixed(2)} recorded for ${loan['person']}. Remaining: KSh ${remaining.toStringAsFixed(2)}.',
+      type: 'repayment',
+    );
   }
 
   Future<void> deleteLoan(String id) async {
