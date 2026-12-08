@@ -67,7 +67,7 @@ class _AppLockGateState extends State<AppLockGate>
           error = null;
         });
       }
-    } else if (state == AppLifecycleState.resumed) {
+    } else if (state == AppLifecycleState.resumed && !unlocked) {
       _authenticate();
     }
   }
