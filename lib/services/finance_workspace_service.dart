@@ -58,6 +58,28 @@ class FinanceWorkspaceService {
     await NotificationService.showInstant(id: id, title: title, body: body);
   }
 
+  Future<void> createOverdueNotifications() async {
+    final values = _list('notifications');
+    final existing = values.map((item) => item['referenceId']).whereType<String>().toSet();
+    final today = DateTime.now();
+    for (final loan in loans) {
+      final dueValue = loan['dueDate'] as String?;
+      if (dueValue == null) continue;
+      final due = DateTime.parse(dueValue);
+      final amount = (loan['amount'] as num).toDouble();
+      final repaid = (loan['repaid'] as num).toDouble();
+      final outstanding = (amount - repaid).clamp(0, amount).toDouble();
+      final key = 'overdue-${loan['id']}';
+      if (!due.isBefore(DateTime(today.year, today.month, today.day)) || outstanding <= 0 || existing.contains(key)) continue;
+      final title = 'Payment overdue';
+      final body = '${loan['person']} has an outstanding balance of KSh ${outstanding.toStringAsFixed(2)}. Due date: ${due.toLocal().toString().split(' ').first}.';
+      values.add({'id': _id(), 'title': title, 'body': body, 'type': 'overdue', 'createdAt': DateTime.now().toIso8601String(), 'read': false, 'referenceId': key});
+      await NotificationService.showInstant(id: _id(), title: title, body: body);
+      existing.add(key);
+    }
+    await _save('notifications', values);
+  }
+
   Future<void> markNotificationRead(String id) async {
     final values = _list('notifications');
     final index = values.indexWhere((item) => item['id'] == id);
