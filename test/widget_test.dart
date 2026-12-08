@@ -32,6 +32,6 @@ void main() {
     // Authentication starts asynchronously after the first frame. The lock
     // screen must be visible and the financial dashboard must remain hidden.
     expect(find.text('Quiet Ledger is locked'), findsOneWidget);
-    expect(find.text('Let’s get you\\nfinancially clear.'), findsNothing);
+    expect(find.text('Let’s get you\nfinancially clear.'), findsNothing);
   });
 }
