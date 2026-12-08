@@ -193,6 +193,28 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
     return result;
   }
 
+  List<Map<String, dynamic>> _budgetsForMonth(DateTime month) {
+    return service.budgets.map((budget) => {
+      ...budget,
+      'spent': service.spentForCategory(budget['category'] as String, month),
+    }).toList();
+  }
+
+  List<Map<String, dynamic>> _goalsForMonth(DateTime month) {
+    final start = DateTime(month.year, month.month, 1);
+    final end = DateTime(month.year, month.month + 1, 1);
+    return service.goals.map((goal) {
+      final contributions = List<Map<String, dynamic>>.from(
+        (goal['contributions'] as List? ?? []).map((item) => Map<String, dynamic>.from(item as Map)),
+      );
+      final thisMonth = contributions.where((item) {
+        final date = DateTime.parse(item['date'] as String);
+        return !date.isBefore(start) && date.isBefore(end);
+      }).fold<double>(0, (sum, item) => sum + (item['amount'] as num).toDouble());
+      return {...goal, 'savedThisMonth': thisMonth};
+    }).toList();
+  }
+
   Map<String, dynamic> _currentReport() {
     final now = DateTime.now();
     final entries = Hive.box<LedgerEntry>('ledgerEntriesBox').values.where((e) =>
@@ -211,8 +233,8 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
       'transactions': entries,
       'legacyPeopleRecords': debts,
       'loans': _loansForMonth(now),
-      'budgets': service.budgets,
-      'goals': service.goals,
+      'budgets': _budgetsForMonth(now),
+      'goals': _goalsForMonth(now),
       'reminders': service.reminders.where((item) {
         final date = DateTime.parse(item['dueDate'] as String);
         return date.year == now.year && date.month == now.month;
