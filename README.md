@@ -23,7 +23,7 @@ At the beginning of a new month, Quiet Ledger closes the previous month into a s
 
 Each PDF includes the month's income and expenses, net cash flow, lending and borrowing balances, repayments, budgets, savings progress, and reminders recorded for that month.
 
-PDF export uses the Android share/save sheet, where the user can save a copy to device storage or another supported destination.
+PDF export opens Android's print/save dialog. Choose **Save as PDF** to store each monthly statement on the device or another supported destination.
 
 ## Privacy and storage
 
