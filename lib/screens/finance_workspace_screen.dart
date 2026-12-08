@@ -125,9 +125,11 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
   }
 
   Future<void> _addLoan() async {
-    final person = await _textDialog('Add a people record', 'Person or institution');
+    final person = await _textDialog('New record', 'Person full name');
     if (person == null || !mounted) return;
-    final amount = await _amountDialog('Record amount', 'Principal (KSh)');
+    final phone = await _textDialog('Phone number', 'Optional contact number') ?? '';
+    if (!mounted) return;
+    final amount = await _amountDialog('Record amount', 'Amount (KSh)');
     if (amount == null || !mounted) return;
     String direction = 'lent';
     final selected = await showDialog<String>(
@@ -152,6 +154,7 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
     );
     await service.addLoan(
       person: person,
+      phone: phone,
       direction: direction,
       amount: amount,
       dueDate: dueDate,
