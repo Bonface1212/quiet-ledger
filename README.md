@@ -13,6 +13,7 @@ Quiet Ledger is an offline-first personal finance manager built with Flutter. It
 - Create savings goals and record contributions.
 - Track money lent and borrowed, outstanding balances, and individual repayments.
 - Keep a financial calendar with due-date reminders and local device notifications.
+- Optionally protect the app with fingerprint, face unlock, or the device screen-lock credential.
 - Automatically archive completed months without deleting the original ledger records.
 - Export the current month or any archived month as a separate PDF statement.
 
@@ -28,8 +29,9 @@ PDF export uses the Android share/save sheet, where the user can save a copy to 
 
 - Financial records are stored locally on the device using Hive.
 - No account or cloud sync is required.
-- Monthly archives remain on the device; users should export PDFs or back up their device before changing or resetting phones.
+- Monthly archives remain on the device; users can export and restore a complete JSON backup, or save monthly PDFs separately, before changing or resetting phones.
 - Local reminder notifications are scheduled on the device and are not messages sent to other people.
+- App lock uses the Android device authentication method; Quiet Ledger does not store a separate biometric template or device PIN.
 
 ## Technology
 
