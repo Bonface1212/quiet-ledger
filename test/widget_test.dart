@@ -3,6 +3,7 @@ import 'package:hive/hive.dart';
 import 'package:quiet_ledger/app/quiet_ledger_app.dart';
 import 'package:quiet_ledger/models/debt.dart';
 import 'package:quiet_ledger/models/ledger_entry.dart';
+import 'package:quiet_ledger/services/finance_workspace_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 void main() {
@@ -12,6 +13,7 @@ void main() {
     Hive.registerAdapter(LedgerEntryAdapter());
     await Hive.openBox<Debt>('debtsBox');
     await Hive.openBox<LedgerEntry>('ledgerEntriesBox');
+    await Hive.openBox<dynamic>(FinanceWorkspaceService.boxName);
   });
 
   tearDownAll(() async {
