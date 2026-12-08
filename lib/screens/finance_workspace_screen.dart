@@ -376,6 +376,28 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
           Row(children: [
             Expanded(child: Text('${loan['person']}', style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900))),
             Text(loan['direction'] == 'lent' ? 'YOU LENT' : 'YOU BORROWED', style: const TextStyle(color: AppTheme.muted, fontSize: 9, fontWeight: FontWeight.w900)),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Remove this people record?'),
+                    content: const Text('The record will be hidden from the active list but kept in any future monthly archive for the period it existed.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                      FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Remove')),
+                    ],
+                  ),
+                );
+                if (confirmed == true) {
+                  await service.deleteLoan(loan['id'] as String);
+                  refresh();
+                }
+              },
+              icon: const Icon(Icons.delete_outline, size: 18),
+              tooltip: 'Remove record',
+            ),
           ]),
           const SizedBox(height: 6),
           Text(
