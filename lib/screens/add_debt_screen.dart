@@ -19,6 +19,15 @@ class _AddDebtScreenState extends ConsumerState<AddDebtScreen> {
   final _notesController = TextEditingController();
 
   @override
+  void dispose() {
+    _nameController.dispose();
+    _amountController.dispose();
+    _itemController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Add Debt')),
@@ -32,11 +41,11 @@ class _AddDebtScreenState extends ConsumerState<AddDebtScreen> {
                 controller: _nameController,
                 decoration: const InputDecoration(labelText: 'Person Name'),
                 validator: (value) =>
-                value!.isEmpty ? 'Please enter a name' : null,
+                    value!.isEmpty ? 'Please enter a name' : null,
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
-                value: _type,
+                initialValue: _type,
                 items: const [
                   DropdownMenuItem(value: 'money', child: Text('Money')),
                   DropdownMenuItem(value: 'item', child: Text('Item')),
@@ -54,16 +63,16 @@ class _AddDebtScreenState extends ConsumerState<AddDebtScreen> {
                   controller: _amountController,
                   decoration: const InputDecoration(labelText: 'Amount'),
                   keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+                      const TextInputType.numberWithOptions(decimal: true),
                   validator: (value) =>
-                  value!.isEmpty ? 'Please enter an amount' : null,
+                      value!.isEmpty ? 'Please enter an amount' : null,
                 ),
               if (_type == 'item')
                 TextFormField(
                   controller: _itemController,
                   decoration: const InputDecoration(labelText: 'Item Name'),
                   validator: (value) =>
-                  value!.isEmpty ? 'Please enter an item' : null,
+                      value!.isEmpty ? 'Please enter an item' : null,
                 ),
               const SizedBox(height: 16),
               TextFormField(

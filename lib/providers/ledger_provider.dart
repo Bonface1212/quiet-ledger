@@ -9,16 +9,29 @@ final ledgerEntriesProvider =
 
 class LedgerNotifier extends StateNotifier<List<LedgerEntry>> {
   final Box<LedgerEntry> box;
-  LedgerNotifier(this.box) : super(_sorted());
 
-  List<LedgerEntry> _sorted() {
-    final values = box.values.toList();
-    values.sort((a, b) => b.date.compareTo(a.date));
-    return values;
-  }
+  LedgerNotifier(Box<LedgerEntry> box)
+      : box = box,
+        super(_sortEntries(box.values));
 
   Future<void> add(LedgerEntry entry) async {
     await box.add(entry);
-    state = _sorted();
+    state = _sortEntries(box.values);
   }
+
+  Future<void> update(LedgerEntry entry) async {
+    await entry.save();
+    state = _sortEntries(box.values);
+  }
+
+  Future<void> delete(LedgerEntry entry) async {
+    await entry.delete();
+    state = _sortEntries(box.values);
+  }
+}
+
+List<LedgerEntry> _sortEntries(Iterable<LedgerEntry> entries) {
+  final values = entries.toList();
+  values.sort((a, b) => b.date.compareTo(a.date));
+  return values;
 }
