@@ -129,6 +129,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
           const SizedBox(height: 4),
           const Text('Let’s get you\nfinancially clear.', style: TextStyle(color: AppTheme.navy, fontSize: 26, height: 1.1, fontWeight: FontWeight.w900, letterSpacing: -.8)),
         ])),
+        PopupMenuButton<String>(
+          tooltip: 'Appearance',
+          icon: Icon(
+            Theme.of(context).brightness == Brightness.dark
+                ? Icons.dark_mode_rounded
+                : Icons.light_mode_rounded,
+            color: AppTheme.navy,
+          ),
+          onSelected: (mode) async {
+            await Hive.box<dynamic>(FinanceWorkspaceService.boxName).put('themeMode', mode);
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: 'light', child: Row(children: [Icon(Icons.light_mode_outlined), SizedBox(width: 10), Text('Light theme')])),
+            PopupMenuItem(value: 'dark', child: Row(children: [Icon(Icons.dark_mode_outlined), SizedBox(width: 10), Text('Dark theme')])),
+          ],
+        ),
         ValueListenableBuilder(
           valueListenable: Hive.box<dynamic>(FinanceWorkspaceService.boxName).listenable(),
           builder: (context, box, _) {
