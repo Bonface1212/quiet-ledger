@@ -274,7 +274,7 @@ class FinanceWorkspaceService {
           final created = DateTime.parse(item['createdAt'] as String);
           final deletedAt = item['deletedAt'] as String?;
           return created.isBefore(monthEnd) &&
-            (deletedAt == null || DateTime.parse(deletedAt).isAfter(monthEnd));
+            (deletedAt == null || !DateTime.parse(deletedAt).isBefore(cursor));
         }).map((item) => {
           ...item,
           'spent': spentForCategory(item['category'] as String, cursor),
