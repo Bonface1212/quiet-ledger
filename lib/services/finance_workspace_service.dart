@@ -24,8 +24,8 @@ class FinanceWorkspaceService {
   Future<void> _save(String key, List<Map<String, dynamic>> values) =>
       box.put(key, values);
 
-  List<Map<String, dynamic>> get budgets => _list('budgets');
-  List<Map<String, dynamic>> get goals => _list('goals');
+  List<Map<String, dynamic>> get budgets => _list('budgets').where((item) => item['active'] != false).toList();
+  List<Map<String, dynamic>> get goals => _list('goals').where((item) => item['active'] != false).toList();
   List<Map<String, dynamic>> get loans => _list('loans');
   List<Map<String, dynamic>> get reminders => _list('reminders');
   List<Map<String, dynamic>> get archives => _list('monthlyArchives');
@@ -46,7 +46,11 @@ class FinanceWorkspaceService {
   }
 
   Future<void> deleteBudget(String id) async {
-    final values = budgets..removeWhere((item) => item['id'] == id);
+    final values = _list('budgets');
+    final index = values.indexWhere((item) => item['id'] == id);
+    if (index < 0) return;
+    values[index]['active'] = false;
+    values[index]['deletedAt'] = DateTime.now().toIso8601String();
     await _save('budgets', values);
   }
 
@@ -61,6 +65,9 @@ class FinanceWorkspaceService {
       'id': _id(), 'name': name, 'target': target, 'saved': initialSaved,
       'deadline': deadline?.toIso8601String(),
       'createdAt': DateTime.now().toIso8601String(),
+      'initialSaved': initialSaved,
+      'contributions': <Map<String, dynamic>>[],
+      'active': true,
     });
     await _save('goals', values);
   }
@@ -70,11 +77,20 @@ class FinanceWorkspaceService {
     final index = values.indexWhere((item) => item['id'] == id);
     if (index < 0) return;
     values[index]['saved'] = (values[index]['saved'] as num).toDouble() + amount;
+    final contributions = List<Map<String, dynamic>>.from(
+      (values[index]['contributions'] as List? ?? []).map((item) => Map<String, dynamic>.from(item as Map)),
+    );
+    contributions.add({'amount': amount, 'date': DateTime.now().toIso8601String()});
+    values[index]['contributions'] = contributions;
     await _save('goals', values);
   }
 
   Future<void> deleteGoal(String id) async {
-    final values = goals..removeWhere((item) => item['id'] == id);
+    final values = _list('goals');
+    final index = values.indexWhere((item) => item['id'] == id);
+    if (index < 0) return;
+    values[index]['active'] = false;
+    values[index]['deletedAt'] = DateTime.now().toIso8601String();
     await _save('goals', values);
   }
 
@@ -225,14 +241,40 @@ class FinanceWorkspaceService {
           }
         }
 
+        final monthEnd = DateTime(cursor.year, cursor.month + 1, 1);
+        final monthBudgets = _list('budgets').where((item) {
+          final created = DateTime.parse(item['createdAt'] as String);
+          final deletedAt = item['deletedAt'] as String?;
+          return created.isBefore(monthEnd) &&
+            (deletedAt == null || DateTime.parse(deletedAt).isAfter(monthEnd));
+        }).map((item) => {
+          ...item,
+          'spent': spentForCategory(item['category'] as String, cursor),
+        }).toList();
+        final monthGoals = _list('goals').where((item) {
+          final created = DateTime.parse(item['createdAt'] as String);
+          final deletedAt = item['deletedAt'] as String?;
+          return created.isBefore(monthEnd) &&
+            (deletedAt == null || DateTime.parse(deletedAt).isAfter(monthEnd));
+        }).map((item) {
+          final contributions = List<Map<String, dynamic>>.from(
+            (item['contributions'] as List? ?? []).map((value) => Map<String, dynamic>.from(value as Map)),
+          ).where((value) => DateTime.parse(value['date'] as String).isBefore(monthEnd)).toList();
+          final initial = (item['initialSaved'] as num? ?? 0).toDouble();
+          final saved = initial + contributions.fold<double>(
+            0, (sum, value) => sum + (value['amount'] as num).toDouble(),
+          );
+          return {...item, 'saved': saved, 'contributions': contributions};
+        }).toList();
+
         existing.add({
           'month': key,
           'closedAt': DateTime.now().toIso8601String(),
           'transactions': monthEntries,
           'legacyPeopleRecords': monthDebts,
           'loans': monthLoans,
-          'budgets': budgets,
-          'goals': goals,
+          'budgets': monthBudgets,
+          'goals': monthGoals,
           'reminders': reminders.where((item) {
             final date = DateTime.parse(item['dueDate'] as String);
             return date.year == cursor.year && date.month == cursor.month;
