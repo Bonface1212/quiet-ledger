@@ -142,7 +142,20 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
     if (selected == null) return;
     direction = selected;
     final note = await _textDialog('Add a note', 'Optional details') ?? '';
-    await service.addLoan(person: person, direction: direction, amount: amount, note: note);
+    final dueDate = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+      helpText: 'Optional repayment due date',
+    );
+    await service.addLoan(
+      person: person,
+      direction: direction,
+      amount: amount,
+      dueDate: dueDate,
+      note: note,
+    );
     refresh();
   }
 
