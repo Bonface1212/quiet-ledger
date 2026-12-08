@@ -159,6 +159,30 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
     refresh();
   }
 
+  List<Map<String, dynamic>> _loansForMonth(DateTime month) {
+    final result = <Map<String, dynamic>>[];
+    for (final loan in service.loans) {
+      final created = DateTime.parse(loan['createdAt'] as String);
+      final repayments = List<Map<String, dynamic>>.from(
+        (loan['repayments'] as List? ?? []).map((item) => Map<String, dynamic>.from(item as Map)),
+      ).where((item) {
+        final date = DateTime.parse(item['date'] as String);
+        return date.year == month.year && date.month == month.month;
+      }).toList();
+      if ((created.year == month.year && created.month == month.month) || repayments.isNotEmpty) {
+        final repaidThisMonth = repayments.fold<double>(
+          0, (sum, item) => sum + (item['amount'] as num).toDouble(),
+        );
+        result.add({
+          ...loan,
+          'repaid': repaidThisMonth,
+          'repayments': repayments,
+        });
+      }
+    }
+    return result;
+  }
+
   Map<String, dynamic> _currentReport() {
     final now = DateTime.now();
     final entries = Hive.box<LedgerEntry>('ledgerEntriesBox').values.where((e) =>
@@ -176,10 +200,7 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
       'month': '${now.year}-${now.month.toString().padLeft(2, '0')} (current)',
       'transactions': entries,
       'legacyPeopleRecords': debts,
-      'loans': service.loans.where((loan) {
-        final date = DateTime.parse(loan['createdAt'] as String);
-        return date.year == now.year && date.month == now.month;
-      }).toList(),
+      'loans': _loansForMonth(now),
       'budgets': service.budgets,
       'goals': service.goals,
       'reminders': service.reminders.where((item) {
@@ -192,7 +213,7 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Your financial workspace'),
@@ -202,12 +223,12 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
             indicatorColor: AppTheme.orange,
             tabs: [
               Tab(text: 'Budgets'), Tab(text: 'Savings'), Tab(text: 'People'),
-              Tab(text: 'Reminders'), Tab(text: 'Monthly records'),
+              Tab(text: 'Reminders'), Tab(text: 'Insights'), Tab(text: 'Monthly records'),
             ],
           ),
         ),
         body: TabBarView(children: [
-          _budgets(), _goals(), _loans(), _reminders(), _reports(),
+          _budgets(), _goals(), _loans(), _reminders(), _insights(), _reports(),
         ]),
       ),
     );
@@ -333,6 +354,80 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
       if (values.isEmpty) _empty('No reminders yet', 'Add a reminder for rent, bills, school fees, repayments, or subscriptions.'),
       const SizedBox(height: 12),
       FilledButton.icon(onPressed: _addReminder, icon: const Icon(Icons.add_alert), label: const Text('Add a reminder')),
+    ]);
+  }
+
+  Widget _insights() {
+    final now = DateTime.now();
+    final entries = Hive.box<LedgerEntry>('ledgerEntriesBox').values.where((entry) =>
+      entry.date.year == now.year && entry.date.month == now.month).toList();
+    final income = entries.where((entry) => entry.type == 'income').fold<double>(0, (sum, entry) => sum + entry.amount);
+    final expenses = entries.where((entry) => entry.type == 'expense').fold<double>(0, (sum, entry) => sum + entry.amount);
+    final net = income - expenses;
+    final savingsRate = income <= 0 ? 0.0 : (net / income).clamp(0.0, 1.0);
+    final categoryTotals = <String, double>{};
+    for (final entry in entries.where((entry) => entry.type == 'expense')) {
+      categoryTotals[entry.category] = (categoryTotals[entry.category] ?? 0) + entry.amount;
+    }
+    final categories = categoryTotals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final largest = categories.isEmpty ? 1.0 : categories.first.value;
+    final budgetAlerts = service.budgets.where((budget) =>
+      service.spentForCategory(budget['category'] as String, now) > (budget['limit'] as num).toDouble()).toList();
+
+    return ListView(padding: const EdgeInsets.all(18), children: [
+      _intro('Your money, explained', 'A simple monthly health check based on the records you have entered.'),
+      const SizedBox(height: 14),
+      Row(children: [
+        Expanded(child: _stat('Income', income, const Color(0xFF287A58))),
+        const SizedBox(width: 8),
+        Expanded(child: _stat('Expenses', expenses, AppTheme.orange)),
+      ]),
+      const SizedBox(height: 10),
+      _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('NET CASH FLOW', style: TextStyle(color: AppTheme.muted, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        const SizedBox(height: 6),
+        Text(money(net), style: TextStyle(color: net >= 0 ? const Color(0xFF287A58) : Colors.red, fontSize: 24, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 5),
+        Text(net >= 0 ? 'Your recorded income is higher than spending.' : 'Your recorded spending is higher than income.', style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+        const SizedBox(height: 14),
+        Text('Savings rate: ${(savingsRate * 100).toStringAsFixed(0)}%', style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 12)),
+        const SizedBox(height: 7),
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: savingsRate, minHeight: 9, color: const Color(0xFF4E9B72), backgroundColor: AppTheme.cream)),
+        const SizedBox(height: 5),
+        const Text('Calculated as (income minus expenses) divided by income. It is not a bank balance.', style: TextStyle(color: AppTheme.muted, fontSize: 10)),
+      ])),
+      const SizedBox(height: 12),
+      _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('WHERE YOUR SPENDING GOES', style: TextStyle(color: AppTheme.muted, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        const SizedBox(height: 12),
+        if (categories.isEmpty) const Text('Add expenses to see category trends.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+        ...categories.map((item) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(item.key, style: const TextStyle(color: AppTheme.navy, fontSize: 12, fontWeight: FontWeight.w700))),
+              Text(money(item.value), style: const TextStyle(color: AppTheme.navy, fontSize: 11, fontWeight: FontWeight.w900)),
+            ]),
+            const SizedBox(height: 5),
+            ClipRRect(borderRadius: BorderRadius.circular(7), child: LinearProgressIndicator(value: (item.value / largest).clamp(0.0, 1.0), minHeight: 7, color: AppTheme.orange, backgroundColor: AppTheme.cream)),
+          ]),
+        )),
+      ])),
+      const SizedBox(height: 12),
+      _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('BUDGET CHECK', style: TextStyle(color: AppTheme.muted, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        const SizedBox(height: 8),
+        if (service.budgets.isEmpty) const Text('Create budgets to receive spending warnings here.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+        if (budgetAlerts.isNotEmpty) ...budgetAlerts.map((budget) {
+          final spent = service.spentForCategory(budget['category'] as String, now);
+          final limit = (budget['limit'] as num).toDouble();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: Text('${budget['name']}: over by ${money(spent - limit)}', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w700, fontSize: 11)),
+          );
+        }),
+        if (service.budgets.isNotEmpty && budgetAlerts.isEmpty) const Text('No budget has been exceeded this month.', style: TextStyle(color: Color(0xFF287A58), fontSize: 11, fontWeight: FontWeight.w700)),
+      ])),
     ]);
   }
 
