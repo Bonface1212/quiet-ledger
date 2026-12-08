@@ -61,4 +61,9 @@ class NotificationService {
     if (!_initialized) return;
     await _plugin.cancel(_notificationId(id));
   }
+
+  static Future<void> cancelAll() async {
+    if (!_initialized) return;
+    await _plugin.cancelAll();
+  }
 }
