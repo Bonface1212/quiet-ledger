@@ -6,6 +6,7 @@ import '../models/debt.dart';
 import '../models/ledger_entry.dart';
 import '../services/finance_workspace_service.dart';
 import '../services/backup_service.dart';
+import '../services/app_lock_service.dart';
 import '../providers/ledger_provider.dart';
 import '../providers/debt_provider.dart';
 import '../services/monthly_pdf_service.dart';
@@ -21,11 +22,13 @@ class FinanceWorkspaceScreen extends ConsumerStatefulWidget {
 class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen> {
   late final FinanceWorkspaceService service;
   bool busy = false;
+  bool appLockEnabled = false;
   DateTime selectedReminderDate = DateTime.now();
 
   @override
   void initState() {
     super.initState();
+    appLockEnabled = AppLockService.isEnabled;
     service = FinanceWorkspaceService(
       box: Hive.box<dynamic>(FinanceWorkspaceService.boxName),
       entries: Hive.box<LedgerEntry>('ledgerEntriesBox'),
@@ -250,7 +253,7 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 7,
+      length: 8,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Your financial workspace'),
@@ -260,12 +263,12 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
             indicatorColor: AppTheme.orange,
             tabs: [
               Tab(text: 'Budgets'), Tab(text: 'Savings'), Tab(text: 'People'),
-              Tab(text: 'Reminders'), Tab(text: 'Insights'), Tab(text: 'Monthly records'), Tab(text: 'Backup'),
+              Tab(text: 'Reminders'), Tab(text: 'Insights'), Tab(text: 'Monthly records'), Tab(text: 'Backup'), Tab(text: 'Security'),
             ],
           ),
         ),
         body: TabBarView(children: [
-          _budgets(), _goals(), _loans(), _reminders(), _insights(), _reports(), _backup(),
+          _budgets(), _goals(), _loans(), _reminders(), _insights(), _reports(), _backup(), _security(),
         ]),
       ),
     );
@@ -522,6 +525,37 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
       const Text('Monthly archives are stored on this device. Keep a backup of your phone data if you change or reset your device.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.5)),
     ]);
   }
+
+  Widget _security() => ListView(padding: const EdgeInsets.all(18), children: [
+    _intro('Keep your records private', 'Use your phone’s fingerprint, face unlock, or screen-lock PIN to protect Quiet Ledger.'),
+    const SizedBox(height: 14),
+    _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: appLockEnabled,
+        title: const Text('Require device authentication', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 13)),
+        subtitle: const Text('Lock the app when you leave it and ask for authentication when you return.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+        onChanged: (enabled) async {
+          try {
+            if (enabled) {
+              final passed = await AppLockService.enable();
+              if (passed && mounted) setState(() => appLockEnabled = true);
+            } else {
+              await AppLockService.disable();
+              if (mounted) setState(() => appLockEnabled = false);
+            }
+          } catch (error) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not change app lock: $error')));
+          }
+        },
+      ),
+      const Divider(color: AppTheme.line),
+      const SizedBox(height: 8),
+      const Text('Quiet Ledger uses the security method already configured on your Android device. If biometrics are unavailable, Android may offer your device PIN, pattern, or password.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.5)),
+    ])),
+    const SizedBox(height: 10),
+    const Text('For best protection, also enable a secure screen lock on your phone and keep your backup file in a private location.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.5)),
+  ]);
 
   Widget _backup() => ListView(padding: const EdgeInsets.all(18), children: [
     _intro('Protect your financial history', 'Create a full backup before changing phones or resetting this device. Restore a previous backup when needed.'),
