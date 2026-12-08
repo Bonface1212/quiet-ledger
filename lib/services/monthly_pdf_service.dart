@@ -107,7 +107,7 @@ class MonthlyPdfService {
               _headerRow(['Person', 'Direction', 'Started', 'Due', 'Principal', 'Paid this month', 'Outstanding']),
               ...loans.map((e) => _dataRow([
                 '${e['person'] ?? ''}', '${e['direction'] ?? ''}', '${e['createdAt'] ?? ''}'.split('T').first,
-                e['dueDate'] == null ? '—' : '${e['dueDate']}'.split('T').first,
+                e['dueDate'] == null ? '-' : '${e['dueDate']}'.split('T').first,
                 _money(e['amount']), _money(e['repaid']), _money(e['outstanding']),
               ])),
             ],
