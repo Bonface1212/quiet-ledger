@@ -32,6 +32,7 @@ PDF export opens Android's print/save dialog. Choose **Save as PDF** to store ea
 - Monthly archives remain on the device; users can export and restore a complete JSON backup, or save monthly PDFs separately, before changing or resetting phones.
 - Local reminder notifications are scheduled on the device and are not messages sent to other people.
 - App lock uses the Android device authentication method; Quiet Ledger does not store a separate biometric template or device PIN.
+- JSON backup files are not encrypted by the app. Store them somewhere private and protected; app lock does not encrypt the underlying local database or exported backup.
 
 ## Technology
 
