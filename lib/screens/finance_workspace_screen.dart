@@ -231,8 +231,9 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
         'title': e.title, 'category': e.category, 'type': e.type,
         'amount': e.amount, 'date': e.date.toIso8601String(), 'note': e.note ?? '',
       }).toList();
+    final nextMonth = DateTime(now.year, now.month + 1, 1);
     final debts = Hive.box<Debt>('debtsBox').values.where((e) =>
-      e.dateLent.year == now.year && e.dateLent.month == now.month).map((e) => {
+      e.dateLent.isBefore(nextMonth)).map((e) => {
         'person': e.personName, 'type': e.type, 'amount': e.amount ?? 0,
         'item': e.itemName ?? '', 'settled': e.isSettled,
         'date': e.dateLent.toIso8601String(), 'note': e.notes ?? '',
