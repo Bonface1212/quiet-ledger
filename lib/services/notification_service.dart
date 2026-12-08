@@ -31,9 +31,13 @@ class NotificationService {
     String? note,
   }) async {
     if (!_initialized) return;
+    final now = DateTime.now();
+    final dueDay = DateTime(dueDate.year, dueDate.month, dueDate.day);
+    final today = DateTime(now.year, now.month, now.day);
+    if (dueDay.isBefore(today)) return;
     var scheduled = DateTime(dueDate.year, dueDate.month, dueDate.day, 9);
-    if (!scheduled.isAfter(DateTime.now())) {
-      scheduled = DateTime.now().add(const Duration(minutes: 2));
+    if (!scheduled.isAfter(now)) {
+      scheduled = now.add(const Duration(minutes: 2));
     }
     await _plugin.zonedSchedule(
       _notificationId(id),
