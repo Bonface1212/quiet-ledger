@@ -87,7 +87,7 @@ class _AddDebtScreenState extends ConsumerState<AddDebtScreen> {
               ),
               const SizedBox(height: 32),
               ElevatedButton(
-                onPressed: () {
+                onPressed: () async {
                   if (_formKey.currentState!.validate()) {
                     final debt = Debt(
                       personName: _nameController.text,
