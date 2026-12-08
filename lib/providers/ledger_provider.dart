@@ -18,6 +18,16 @@ class LedgerNotifier extends StateNotifier<List<LedgerEntry>> {
     await box.add(entry);
     state = _sortEntries(box.values);
   }
+
+  Future<void> update(LedgerEntry entry) async {
+    await entry.save();
+    state = _sortEntries(box.values);
+  }
+
+  Future<void> delete(LedgerEntry entry) async {
+    await entry.delete();
+    state = _sortEntries(box.values);
+  }
 }
 
 List<LedgerEntry> _sortEntries(Iterable<LedgerEntry> entries) {
