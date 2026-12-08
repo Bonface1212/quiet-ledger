@@ -6,6 +6,7 @@ import '../providers/ledger_provider.dart';
 import '../providers/debt_provider.dart';
 import 'add_transaction_screen.dart';
 import 'add_debt_screen.dart';
+import 'finance_workspace_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -255,29 +256,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ]))),
   ]);
 
-  Widget plans(double income, double expense) => ListView(padding: const EdgeInsets.fromLTRB(20,24,20,40), children: [
-    _heading('Make it happen', 'Give your money somewhere to go.'),
-    const SizedBox(height: 20),
-    Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(gradient: const LinearGradient(colors: [AppTheme.navy, Color(0xFF34477D)]), borderRadius: BorderRadius.circular(23)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Icon(Icons.flag_rounded, color: AppTheme.orange, size: 25),
+  Widget plans(double income, double expense) => ListView(
+    padding: const EdgeInsets.fromLTRB(20,24,20,40),
+    children: [
+      _heading('Make it happen', 'One place for the plans and records behind your money.'),
+      const SizedBox(height: 18),
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [AppTheme.navy, Color(0xFF34477D)]),
+          borderRadius: BorderRadius.circular(23),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.insights_rounded, color: AppTheme.orange, size: 27),
+          const SizedBox(height: 13),
+          const Text('Give every shilling a direction.', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          const Text('Create budgets, build savings, track money between people, remember due dates, and keep monthly PDF records.', style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.5)),
+          const SizedBox(height: 15),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.orange, foregroundColor: Colors.white),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceWorkspaceScreen())),
+            child: const Text('Open financial workspace'),
+          ),
+        ]),
+      ),
       const SizedBox(height: 15),
-      const Text('Small steps. Real progress.', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 6),
-      const Text('Build a plan for your next milestone and make every decision count.', style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.5)),
-    ])),
-    const SizedBox(height: 16),
-    _plan(Icons.pie_chart_rounded, 'Spending plans', 'Set a limit for the things you spend on.', 'BUDGETS', const Color(0xFFFFE9D9), AppTheme.orange),
-    const SizedBox(height: 10),
-    _plan(Icons.savings_rounded, 'Savings targets', 'Turn a goal into a steady habit.', 'GOALS', const Color(0xFFE8F1E9), const Color(0xFF287A58)),
-    const SizedBox(height: 18),
-    Container(padding: const EdgeInsets.all(17), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(19), border: Border.all(color: const Color(0xFFECE5DB))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Your recorded cash position', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 12)),
-      const SizedBox(height: 8),
-      Text(money(income-expense), style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 22)),
-      const SizedBox(height: 4),
-      const Text('This month’s income minus expenses. Not a bank balance.', style: TextStyle(color: Color(0xFF9295A1), fontSize: 10)),
-    ])),
-  ]);
+      _plan(Icons.pie_chart_rounded, 'Budgets', 'Monthly category limits and spending warnings.', 'PLAN', const Color(0xFFFFE9D9), AppTheme.orange),
+      const SizedBox(height: 10),
+      _plan(Icons.savings_rounded, 'Savings goals', 'Targets, contributions, and progress tracking.', 'SAVE', const Color(0xFFE8F1E9), const Color(0xFF287A58)),
+      const SizedBox(height: 10),
+      _plan(Icons.handshake_rounded, 'Lending & borrowing', 'Outstanding balances and repayment history.', 'PEOPLE', const Color(0xFFE9ECF6), AppTheme.navy),
+      const SizedBox(height: 10),
+      _plan(Icons.calendar_month_rounded, 'Monthly PDF records', 'Download each month separately and keep your history.', 'REPORTS', const Color(0xFFFFF0E4), AppTheme.orange),
+      const SizedBox(height: 18),
+      Container(
+        padding: const EdgeInsets.all(17),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(19), border: Border.all(color: const Color(0xFFECE5DB))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Your recorded cash position', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 12)),
+          const SizedBox(height: 8),
+          Text(money(income-expense), style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 22)),
+          const SizedBox(height: 4),
+          const Text('This month’s income minus expenses. Not a bank balance.', style: TextStyle(color: Color(0xFF9295A1), fontSize: 10)),
+        ]),
+      ),
+    ],
+  );
 
   Widget _heading(String title, String subtitle) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(title, style: const TextStyle(color: AppTheme.navy, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.8)),
