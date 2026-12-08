@@ -26,8 +26,8 @@ class FinanceWorkspaceService {
 
   List<Map<String, dynamic>> get budgets => _list('budgets').where((item) => item['active'] != false).toList();
   List<Map<String, dynamic>> get goals => _list('goals').where((item) => item['active'] != false).toList();
-  List<Map<String, dynamic>> get loans => _list('loans');
-  List<Map<String, dynamic>> get reminders => _list('reminders');
+  List<Map<String, dynamic>> get loans => _list('loans').where((item) => item['active'] != false).toList();
+  List<Map<String, dynamic>> get reminders => _list('reminders').where((item) => item['active'] != false).toList();
   List<Map<String, dynamic>> get archives => _list('monthlyArchives');
 
   String _id() => DateTime.now().microsecondsSinceEpoch.toString();
@@ -107,7 +107,7 @@ class FinanceWorkspaceService {
       'amount': amount, 'repaid': 0.0,
       'createdAt': DateTime.now().toIso8601String(),
       'dueDate': dueDate?.toIso8601String(), 'note': note ?? '',
-      'repayments': <Map<String, dynamic>>[],
+      'repayments': <Map<String, dynamic>>[], 'active': true,
     });
     await _save('loans', values);
   }
@@ -136,7 +136,11 @@ class FinanceWorkspaceService {
   }
 
   Future<void> deleteLoan(String id) async {
-    final values = loans..removeWhere((item) => item['id'] == id);
+    final values = _list('loans');
+    final index = values.indexWhere((item) => item['id'] == id);
+    if (index < 0) return;
+    values[index]['active'] = false;
+    values[index]['deletedAt'] = DateTime.now().toIso8601String();
     await _save('loans', values);
   }
 
@@ -149,7 +153,7 @@ class FinanceWorkspaceService {
     final values = reminders;
     values.add({
       'id': _id(), 'title': title, 'dueDate': dueDate.toIso8601String(),
-      'amount': amount, 'note': note ?? '', 'completed': false,
+      'amount': amount, 'note': note ?? '', 'completed': false, 'active': true,
     });
     await _save('reminders', values);
   }
@@ -163,7 +167,11 @@ class FinanceWorkspaceService {
   }
 
   Future<void> deleteReminder(String id) async {
-    final values = reminders..removeWhere((item) => item['id'] == id);
+    final values = _list('reminders');
+    final index = values.indexWhere((item) => item['id'] == id);
+    if (index < 0) return;
+    values[index]['active'] = false;
+    values[index]['deletedAt'] = DateTime.now().toIso8601String();
     await _save('reminders', values);
   }
 
@@ -220,28 +228,40 @@ class FinanceWorkspaceService {
         }).toList();
 
         final monthLoans = <Map<String, dynamic>>[];
-        for (final loan in loans) {
+        final monthEnd = DateTime(cursor.year, cursor.month + 1, 1);
+        for (final loan in _list('loans')) {
           final created = DateTime.parse(loan['createdAt'] as String);
-          final repaymentEvents = List<Map<String, dynamic>>.from(
+          final deletedAt = loan['deletedAt'] as String?;
+          final deleted = deletedAt == null ? null : DateTime.parse(deletedAt);
+          final existedThisMonth = created.isBefore(monthEnd) &&
+            (deleted == null || !deleted.isBefore(cursor));
+          if (!existedThisMonth) continue;
+          final allRepayments = List<Map<String, dynamic>>.from(
             (loan['repayments'] as List? ?? []).map((item) => Map<String, dynamic>.from(item as Map)),
-          ).where((repayment) {
+          );
+          final repaymentsToDate = allRepayments.where((repayment) =>
+            DateTime.parse(repayment['date'] as String).isBefore(monthEnd)
+          ).toList();
+          final repaymentEvents = repaymentsToDate.where((repayment) {
             final date = DateTime.parse(repayment['date'] as String);
             return date.year == cursor.year && date.month == cursor.month;
           }).toList();
-          if ((created.year == cursor.year && created.month == cursor.month) || repaymentEvents.isNotEmpty) {
-            final monthRepaid = repaymentEvents.fold<double>(
-              0, (sum, repayment) => sum + ((repayment['amount'] as num).toDouble()),
-            );
-            monthLoans.add({
-              'person': loan['person'], 'direction': loan['direction'],
-              'amount': loan['amount'], 'repaid': monthRepaid,
-              'createdAt': loan['createdAt'], 'repayments': repaymentEvents,
-              'note': loan['note'] ?? '',
-            });
-          }
+          final monthRepaid = repaymentEvents.fold<double>(
+            0, (sum, repayment) => sum + ((repayment['amount'] as num).toDouble()),
+          );
+          final repaidToDate = repaymentsToDate.fold<double>(
+            0, (sum, repayment) => sum + ((repayment['amount'] as num).toDouble()),
+          );
+          final principal = (loan['amount'] as num).toDouble();
+          monthLoans.add({
+            'person': loan['person'], 'direction': loan['direction'],
+            'amount': principal, 'repaid': monthRepaid,
+            'outstanding': (principal - repaidToDate).clamp(0, principal),
+            'createdAt': loan['createdAt'], 'repayments': repaymentEvents,
+            'note': loan['note'] ?? '',
+          });
         }
 
-        final monthEnd = DateTime(cursor.year, cursor.month + 1, 1);
         final monthBudgets = _list('budgets').where((item) {
           final created = DateTime.parse(item['createdAt'] as String);
           final deletedAt = item['deletedAt'] as String?;
@@ -275,7 +295,7 @@ class FinanceWorkspaceService {
           'loans': monthLoans,
           'budgets': monthBudgets,
           'goals': monthGoals,
-          'reminders': reminders.where((item) {
+          'reminders': _list('reminders').where((item) {
             final date = DateTime.parse(item['dueDate'] as String);
             return date.year == cursor.year && date.month == cursor.month;
           }).toList(),
