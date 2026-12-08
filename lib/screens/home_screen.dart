@@ -90,6 +90,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
       debts: Hive.box<Debt>('debtsBox'),
     );
     final workspaceLent = finance.loans.where((loan) => loan['direction'] == 'lent').fold<double>(0, (sum, loan) => sum + ((loan['amount'] as num).toDouble() - (loan['repaid'] as num).toDouble()));
+    final workspaceBorrowed = finance.loans.where((loan) => loan['direction'] == 'borrowed').fold<double>(0, (sum, loan) => sum + ((loan['amount'] as num).toDouble() - (loan['repaid'] as num).toDouble()));
     final lent = oldLent + workspaceLent;
 
     return Scaffold(
@@ -268,7 +269,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
         ),
       ]),
       const SizedBox(height: 23),
-      _balanceCard(income - expense, income, expense),
+      _balanceCard(lent, workspaceBorrowed),
       const SizedBox(height: 23),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         const Text('Your money at a glance', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 17)),
@@ -302,34 +303,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     ]);
   }
 
-  Widget _balanceCard(double net, double income, double expense) => Container(
+  Widget _balanceCard(double lent, double borrowed) => Container(
     clipBehavior: Clip.antiAlias, padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(colors: [Color(0xFF17244D), AppTheme.navy, Color(0xFF34477D)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-      borderRadius: BorderRadius.circular(27),
-      boxShadow: [BoxShadow(color: AppTheme.navy.withValues(alpha: .18), blurRadius: 22, offset: const Offset(0,10))],
-    ),
+    decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF17244D), AppTheme.navy, Color(0xFF34477D)], begin: Alignment.topLeft, end: Alignment.bottomRight), borderRadius: BorderRadius.circular(27), boxShadow: [BoxShadow(color: AppTheme.navy.withValues(alpha: .18), blurRadius: 22, offset: const Offset(0,10))]),
     child: Stack(children: [
       Positioned(right: -42, top: -55, child: Container(width: 170, height: 170, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: .08), width: 24)))),
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [const Icon(Icons.auto_graph_rounded, color: AppTheme.orange, size: 18), const SizedBox(width: 8), const Text('MONTHLY CASH FLOW', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5)), const Spacer(), Text(monthName, style: const TextStyle(color: Colors.white70, fontSize: 10))]),
-        const SizedBox(height: 19),
-        Text((net < 0 ? '−' : '') + money(net.abs()), style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -1)),
+        const Text('TOTAL OUTSTANDING BALANCE', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+        const SizedBox(height: 12),
+        Text(money(lent + borrowed), style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -.8)),
         const SizedBox(height: 6),
-        Text(net >= 0 ? 'You’re in the positive this month' : 'You’ve spent more than you’ve earned', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-        const SizedBox(height: 22),
-        Container(height: 1, color: Colors.white.withValues(alpha: .16)),
-        const SizedBox(height: 16),
+        const Text('Money still to be repaid between you and others', style: TextStyle(color: Colors.white70, fontSize: 11)),
+        const SizedBox(height: 20),
         Row(children: [
-          Expanded(child: _metric('MONEY IN', income, Icons.south_west_rounded, const Color(0xFF9DE0B7))),
-          Container(width: 1, height: 34, color: Colors.white24),
-          const SizedBox(width: 16),
-          Expanded(child: _metric('MONEY OUT', expense, Icons.north_east_rounded, const Color(0xFFFFB37C))),
+          Expanded(child: Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), borderRadius: BorderRadius.circular(16)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('LENT', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)), const SizedBox(height: 6), Text(money(lent), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900))]))),
+          const SizedBox(width: 10),
+          Expanded(child: Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), borderRadius: BorderRadius.circular(16)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('BORROWED', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)), const SizedBox(height: 6), Text(money(borrowed), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900))]))),
         ]),
       ]),
     ]),
   );
-
   Widget _metric(String label, double value, IconData icon, Color tint) => Row(children: [
     Icon(icon, color: tint, size: 17), const SizedBox(width: 8),
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
