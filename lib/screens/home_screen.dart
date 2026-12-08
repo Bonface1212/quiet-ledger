@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:hive/hive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/ledger_entry.dart';
+import '../models/debt.dart';
 import '../theme/app_theme.dart';
 import '../providers/ledger_provider.dart';
 import '../providers/debt_provider.dart';
@@ -8,6 +11,7 @@ import 'add_transaction_screen.dart';
 import 'add_debt_screen.dart';
 import 'finance_workspace_screen.dart';
 import 'edit_transaction_screen.dart';
+import '../services/finance_workspace_service.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -15,7 +19,40 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObserver {
+  Timer? _archiveTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _archiveCompletedMonths();
+    _archiveTimer = Timer.periodic(const Duration(minutes: 30), (_) => _archiveCompletedMonths());
+  }
+
+  Future<void> _archiveCompletedMonths() async {
+    if (!Hive.isBoxOpen(FinanceWorkspaceService.boxName) ||
+        !Hive.isBoxOpen('ledgerEntriesBox') || !Hive.isBoxOpen('debtsBox')) return;
+    final service = FinanceWorkspaceService(
+      box: Hive.box<dynamic>(FinanceWorkspaceService.boxName),
+      entries: Hive.box<LedgerEntry>('ledgerEntriesBox'),
+      debts: Hive.box<Debt>('debtsBox'),
+    );
+    await service.archiveCompletedMonths();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _archiveCompletedMonths();
+  }
+
+  @override
+  void dispose() {
+    _archiveTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   int tab = 0;
   String money(double n) {
     final raw = n.round().toString();
