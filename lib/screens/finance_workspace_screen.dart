@@ -1,20 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 import 'package:printing/printing.dart';
 import '../models/debt.dart';
 import '../models/ledger_entry.dart';
 import '../services/finance_workspace_service.dart';
+import '../services/backup_service.dart';
+import '../providers/ledger_provider.dart';
+import '../providers/debt_provider.dart';
 import '../services/monthly_pdf_service.dart';
 import '../theme/app_theme.dart';
 
-class FinanceWorkspaceScreen extends StatefulWidget {
+class FinanceWorkspaceScreen extends ConsumerStatefulWidget {
   const FinanceWorkspaceScreen({super.key});
 
   @override
-  State<FinanceWorkspaceScreen> createState() => _FinanceWorkspaceScreenState();
+  ConsumerState<FinanceWorkspaceScreen> createState() => _FinanceWorkspaceScreenState();
 }
 
-class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
+class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen> {
   late final FinanceWorkspaceService service;
   bool busy = false;
   DateTime selectedReminderDate = DateTime.now();
@@ -246,7 +250,7 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 6,
+      length: 7,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Your financial workspace'),
@@ -256,12 +260,12 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
             indicatorColor: AppTheme.orange,
             tabs: [
               Tab(text: 'Budgets'), Tab(text: 'Savings'), Tab(text: 'People'),
-              Tab(text: 'Reminders'), Tab(text: 'Insights'), Tab(text: 'Monthly records'),
+              Tab(text: 'Reminders'), Tab(text: 'Insights'), Tab(text: 'Monthly records'), Tab(text: 'Backup'),
             ],
           ),
         ),
         body: TabBarView(children: [
-          _budgets(), _goals(), _loans(), _reminders(), _insights(), _reports(),
+          _budgets(), _goals(), _loans(), _reminders(), _insights(), _reports(), _backup(),
         ]),
       ),
     );
@@ -518,6 +522,71 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
       const Text('Monthly archives are stored on this device. Keep a backup of your phone data if you change or reset your device.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.5)),
     ]);
   }
+
+  Widget _backup() => ListView(padding: const EdgeInsets.all(18), children: [
+    _intro('Protect your financial history', 'Create a full backup before changing phones or resetting this device. Restore a previous backup when needed.'),
+    const SizedBox(height: 14),
+    _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Icon(Icons.cloud_upload_outlined, color: AppTheme.orange, size: 30),
+      const SizedBox(height: 10),
+      const Text('Create a backup', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 15)),
+      const SizedBox(height: 5),
+      const Text('Exports transactions, people records, budgets, savings goals, repayments, reminders, and monthly archives into one JSON backup file.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.5)),
+      const SizedBox(height: 12),
+      FilledButton.icon(
+        onPressed: () async {
+          try {
+            await BackupService.shareBackup();
+          } catch (error) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Backup failed: $error')));
+          }
+        },
+        icon: const Icon(Icons.download_rounded),
+        label: const Text('Export full backup'),
+      ),
+    ])),
+    const SizedBox(height: 10),
+    _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Icon(Icons.restore_rounded, color: AppTheme.navy, size: 30),
+      const SizedBox(height: 10),
+      const Text('Restore a backup', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 15)),
+      const SizedBox(height: 5),
+      const Text('Restoring replaces the records currently on this phone with the records in the selected backup file. Export a backup of your current data first.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.5)),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed: () async {
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Replace this device’s records?'),
+              content: const Text('This will replace the current ledger, people records, workspace data, and monthly archives with the selected backup. This cannot be undone unless you have another backup.'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Continue')),
+              ],
+            ),
+          );
+          if (confirmed != true) return;
+          try {
+            final restored = await BackupService.restoreFromFile();
+            if (!mounted) return;
+            if (restored) {
+              ref.invalidate(ledgerEntriesProvider);
+              ref.invalidate(debtListProvider);
+              refresh();
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Backup restored successfully.')));
+            }
+          } catch (error) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Restore failed: $error')));
+          }
+        },
+        icon: const Icon(Icons.folder_open_rounded),
+        label: const Text('Choose backup file'),
+      ),
+    ])),
+    const SizedBox(height: 8),
+    const Text('Keep a copy somewhere separate from your phone, such as Google Drive or another secure storage location. The app does not upload backups automatically.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.5)),
+  ]);
 
   Widget _intro(String title, String subtitle) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(title, style: const TextStyle(color: AppTheme.navy, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.5)),
