@@ -36,6 +36,10 @@ class MonthlyPdfService {
         .fold<double>(0, (sum, e) => sum + ((e['amount'] as num?)?.toDouble() ?? 0));
     final borrowed = loans.where((e) => e['direction'] == 'borrowed')
         .fold<double>(0, (sum, e) => sum + ((e['amount'] as num?)?.toDouble() ?? 0));
+    final lentOutstanding = loans.where((e) => e['direction'] == 'lent')
+        .fold<double>(0, (sum, e) => sum + ((e['outstanding'] as num?)?.toDouble() ?? 0));
+    final borrowedOutstanding = loans.where((e) => e['direction'] == 'borrowed')
+        .fold<double>(0, (sum, e) => sum + ((e['outstanding'] as num?)?.toDouble() ?? 0));
 
     document.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
@@ -63,6 +67,8 @@ class MonthlyPdfService {
             _summaryRow('Net cash flow', _money(income - expenses)),
             _summaryRow('Money lent (new records)', _money(lent)),
             _summaryRow('Money borrowed (new records)', _money(borrowed)),
+            _summaryRow('Still owed to you', _money(lentOutstanding)),
+            _summaryRow('You still owe', _money(borrowedOutstanding)),
             _summaryRow('Transactions recorded', transactions.length.toString()),
           ],
         ),
@@ -86,9 +92,9 @@ class MonthlyPdfService {
           if (loans.isNotEmpty) pw.Table(
             border: pw.TableBorder.all(color: const PdfColor.fromInt(0xFFECE5DB)),
             children: [
-              _headerRow(['Person', 'Direction', 'Principal', 'Repaid']),
+              _headerRow(['Person', 'Direction', 'Principal', 'Paid this month', 'Outstanding']),
               ...loans.map((e) => _dataRow([
-                '${e['person'] ?? ''}', '${e['direction'] ?? ''}', _money(e['amount']), _money(e['repaid']),
+                '${e['person'] ?? ''}', '${e['direction'] ?? ''}', _money(e['amount']), _money(e['repaid']), _money(e['outstanding']),
               ])),
             ],
           ),
@@ -114,9 +120,9 @@ class MonthlyPdfService {
         else pw.Table(
           border: pw.TableBorder.all(color: const PdfColor.fromInt(0xFFECE5DB)),
           children: [
-            _headerRow(['Budget', 'Category', 'Monthly limit']),
+            _headerRow(['Budget', 'Category', 'Limit', 'Spent', 'Remaining']),
             ...budgets.map((e) => _dataRow([
-              '${e['name'] ?? ''}', '${e['category'] ?? ''}', _money(e['limit']),
+              '${e['name'] ?? ''}', '${e['category'] ?? ''}', _money(e['limit']), _money(e['spent']), _money((((e['limit'] as num?) ?? 0) - ((e['spent'] as num?) ?? 0)).clamp(0, (e['limit'] as num?) ?? 0)),
             ])),
           ],
         ),
@@ -126,12 +132,12 @@ class MonthlyPdfService {
         else pw.Table(
           border: pw.TableBorder.all(color: const PdfColor.fromInt(0xFFECE5DB)),
           children: [
-            _headerRow(['Goal', 'Target', 'Saved', 'Remaining']),
+            _headerRow(['Goal', 'Target', 'Added this month', 'Total saved', 'Remaining']),
             ...goals.map((e) {
               final target = (e['target'] as num?)?.toDouble() ?? 0;
               final saved = (e['saved'] as num?)?.toDouble() ?? 0;
               return _dataRow([
-                '${e['name'] ?? ''}', _money(target), _money(saved), _money((target - saved).clamp(0, target)),
+                '${e['name'] ?? ''}', _money(target), _money(e['savedThisMonth']), _money(saved), _money((target - saved).clamp(0, target)),
               ]);
             }),
           ],
