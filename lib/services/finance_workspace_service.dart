@@ -237,6 +237,7 @@ class FinanceWorkspaceService {
     while (cursor.isBefore(lastCompleted)) {
       final key = '${cursor.year}-${cursor.month.toString().padLeft(2, '0')}';
       if (!archivedKeys.contains(key)) {
+        final monthEnd = DateTime(cursor.year, cursor.month + 1, 1);
         final monthEntries = entries.values.where((entry) =>
           entry.date.year == cursor.year && entry.date.month == cursor.month
         ).map((entry) => {
@@ -246,7 +247,7 @@ class FinanceWorkspaceService {
         }).toList();
 
         final monthDebts = debts.values.where((debt) =>
-          debt.dateLent.year == cursor.year && debt.dateLent.month == cursor.month
+          debt.dateLent.isBefore(monthEnd)
         ).map((debt) => {
           'person': debt.personName, 'type': debt.type, 'amount': debt.amount ?? 0,
           'item': debt.itemName ?? '', 'settled': debt.isSettled,
@@ -254,7 +255,6 @@ class FinanceWorkspaceService {
         }).toList();
 
         final monthLoans = <Map<String, dynamic>>[];
-        final monthEnd = DateTime(cursor.year, cursor.month + 1, 1);
         for (final loan in _list('loans')) {
           final created = DateTime.parse(loan['createdAt'] as String);
           final deletedAt = loan['deletedAt'] as String?;
