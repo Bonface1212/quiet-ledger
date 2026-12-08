@@ -1,0 +1,251 @@
+import 'package:hive/hive.dart';
+import '../models/debt.dart';
+import '../models/ledger_entry.dart';
+
+/// Stores the extended finance workspace as Hive maps so existing user data
+/// and the original Hive adapters remain backward compatible.
+class FinanceWorkspaceService {
+  static const boxName = 'financeWorkspaceBox';
+  final Box<dynamic> box;
+  final Box<LedgerEntry> entries;
+  final Box<Debt> debts;
+
+  FinanceWorkspaceService({
+    required this.box,
+    required this.entries,
+    required this.debts,
+  });
+
+  List<Map<String, dynamic>> _list(String key) {
+    final raw = box.get(key, defaultValue: <dynamic>[]) as List;
+    return raw.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<void> _save(String key, List<Map<String, dynamic>> values) =>
+      box.put(key, values);
+
+  List<Map<String, dynamic>> get budgets => _list('budgets');
+  List<Map<String, dynamic>> get goals => _list('goals');
+  List<Map<String, dynamic>> get loans => _list('loans');
+  List<Map<String, dynamic>> get reminders => _list('reminders');
+  List<Map<String, dynamic>> get archives => _list('monthlyArchives');
+
+  String _id() => DateTime.now().microsecondsSinceEpoch.toString();
+
+  Future<void> addBudget({
+    required String name,
+    required String category,
+    required double limit,
+  }) async {
+    final values = budgets;
+    values.add({
+      'id': _id(), 'name': name, 'category': category, 'limit': limit,
+      'createdAt': DateTime.now().toIso8601String(), 'active': true,
+    });
+    await _save('budgets', values);
+  }
+
+  Future<void> deleteBudget(String id) async {
+    final values = budgets..removeWhere((item) => item['id'] == id);
+    await _save('budgets', values);
+  }
+
+  Future<void> addGoal({
+    required String name,
+    required double target,
+    required double initialSaved,
+    DateTime? deadline,
+  }) async {
+    final values = goals;
+    values.add({
+      'id': _id(), 'name': name, 'target': target, 'saved': initialSaved,
+      'deadline': deadline?.toIso8601String(),
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    await _save('goals', values);
+  }
+
+  Future<void> contributeToGoal(String id, double amount) async {
+    final values = goals;
+    final index = values.indexWhere((item) => item['id'] == id);
+    if (index < 0) return;
+    values[index]['saved'] = (values[index]['saved'] as num).toDouble() + amount;
+    await _save('goals', values);
+  }
+
+  Future<void> deleteGoal(String id) async {
+    final values = goals..removeWhere((item) => item['id'] == id);
+    await _save('goals', values);
+  }
+
+  Future<void> addLoan({
+    required String person,
+    required String direction,
+    required double amount,
+    DateTime? dueDate,
+    String? note,
+  }) async {
+    final values = loans;
+    values.add({
+      'id': _id(), 'person': person, 'direction': direction,
+      'amount': amount, 'repaid': 0.0,
+      'createdAt': DateTime.now().toIso8601String(),
+      'dueDate': dueDate?.toIso8601String(), 'note': note ?? '',
+      'repayments': <Map<String, dynamic>>[],
+    });
+    await _save('loans', values);
+  }
+
+  Future<void> recordRepayment(String id, double amount, {String? note}) async {
+    final values = loans;
+    final index = values.indexWhere((item) => item['id'] == id);
+    if (index < 0) return;
+    final loan = values[index];
+    final principal = (loan['amount'] as num).toDouble();
+    final repaid = (loan['repaid'] as num).toDouble();
+    final outstanding = (principal - repaid).clamp(0, principal).toDouble();
+    if (amount <= 0 || amount > outstanding) {
+      throw ArgumentError('Repayment must be greater than zero and no more than the outstanding balance.');
+    }
+    final repayments = List<Map<String, dynamic>>.from(
+      (loan['repayments'] as List? ?? []).map((item) => Map<String, dynamic>.from(item as Map)),
+    );
+    repayments.add({
+      'amount': amount, 'date': DateTime.now().toIso8601String(),
+      'note': note ?? '',
+    });
+    loan['repayments'] = repayments;
+    loan['repaid'] = repaid + amount;
+    await _save('loans', values);
+  }
+
+  Future<void> deleteLoan(String id) async {
+    final values = loans..removeWhere((item) => item['id'] == id);
+    await _save('loans', values);
+  }
+
+  Future<void> addReminder({
+    required String title,
+    required DateTime dueDate,
+    double? amount,
+    String? note,
+  }) async {
+    final values = reminders;
+    values.add({
+      'id': _id(), 'title': title, 'dueDate': dueDate.toIso8601String(),
+      'amount': amount, 'note': note ?? '', 'completed': false,
+    });
+    await _save('reminders', values);
+  }
+
+  Future<void> completeReminder(String id, bool completed) async {
+    final values = reminders;
+    final index = values.indexWhere((item) => item['id'] == id);
+    if (index < 0) return;
+    values[index]['completed'] = completed;
+    await _save('reminders', values);
+  }
+
+  Future<void> deleteReminder(String id) async {
+    final values = reminders..removeWhere((item) => item['id'] == id);
+    await _save('reminders', values);
+  }
+
+  double spentForCategory(String category, DateTime month) {
+    return entries.values.where((entry) =>
+      entry.type == 'expense' &&
+      entry.category == category &&
+      entry.date.year == month.year &&
+      entry.date.month == month.month
+    ).fold<double>(0, (sum, entry) => sum + entry.amount);
+  }
+
+  /// Archives every completed month since the first known record.
+  /// Original entries are deliberately never deleted: the archive is a
+  /// frozen copy and the active month is selected by date.
+  Future<void> archiveCompletedMonths({DateTime? now}) async {
+    final today = now ?? DateTime.now();
+    final lastCompleted = DateTime(today.year, today.month, 1);
+    final dates = <DateTime>[
+      ...entries.values.map((entry) => DateTime(entry.date.year, entry.date.month)),
+      ...debts.values.map((debt) => DateTime(debt.dateLent.year, debt.dateLent.month)),
+      ...loans.map((item) {
+        final date = DateTime.parse(item['createdAt'] as String);
+        return DateTime(date.year, date.month);
+      }),
+      ...reminders.map((item) {
+        final date = DateTime.parse(item['dueDate'] as String);
+        return DateTime(date.year, date.month);
+      }),
+    ];
+    if (dates.isEmpty) return;
+    dates.sort((a, b) => a.compareTo(b));
+    var cursor = dates.first;
+    final existing = archives;
+    final archivedKeys = existing.map((item) => item['month'] as String).toSet();
+
+    while (cursor.isBefore(lastCompleted)) {
+      final key = '${cursor.year}-${cursor.month.toString().padLeft(2, '0')}';
+      if (!archivedKeys.contains(key)) {
+        final monthEntries = entries.values.where((entry) =>
+          entry.date.year == cursor.year && entry.date.month == cursor.month
+        ).map((entry) => {
+          'title': entry.title, 'category': entry.category, 'type': entry.type,
+          'amount': entry.amount, 'date': entry.date.toIso8601String(),
+          'note': entry.note ?? '',
+        }).toList();
+
+        final monthDebts = debts.values.where((debt) =>
+          debt.dateLent.year == cursor.year && debt.dateLent.month == cursor.month
+        ).map((debt) => {
+          'person': debt.personName, 'type': debt.type, 'amount': debt.amount ?? 0,
+          'item': debt.itemName ?? '', 'settled': debt.isSettled,
+          'date': debt.dateLent.toIso8601String(), 'note': debt.notes ?? '',
+        }).toList();
+
+        final monthLoans = <Map<String, dynamic>>[];
+        for (final loan in loans) {
+          final created = DateTime.parse(loan['createdAt'] as String);
+          final repaymentEvents = List<Map<String, dynamic>>.from(
+            (loan['repayments'] as List? ?? []).map((item) => Map<String, dynamic>.from(item as Map)),
+          ).where((repayment) {
+            final date = DateTime.parse(repayment['date'] as String);
+            return date.year == cursor.year && date.month == cursor.month;
+          }).toList();
+          if ((created.year == cursor.year && created.month == cursor.month) || repaymentEvents.isNotEmpty) {
+            monthLoans.add({
+              'person': loan['person'], 'direction': loan['direction'],
+              'amount': loan['amount'], 'repaid': loan['repaid'],
+              'createdAt': loan['createdAt'], 'repayments': repaymentEvents,
+              'note': loan['note'] ?? '',
+            });
+          }
+        }
+
+        existing.add({
+          'month': key,
+          'closedAt': DateTime.now().toIso8601String(),
+          'transactions': monthEntries,
+          'legacyPeopleRecords': monthDebts,
+          'loans': monthLoans,
+          'budgets': budgets,
+          'goals': goals,
+          'reminders': reminders.where((item) {
+            final date = DateTime.parse(item['dueDate'] as String);
+            return date.year == cursor.year && date.month == cursor.month;
+          }).toList(),
+        });
+        archivedKeys.add(key);
+      }
+      cursor = DateTime(cursor.year, cursor.month + 1, 1);
+    }
+    await _save('monthlyArchives', existing);
+  }
+
+  Map<String, dynamic>? archiveFor(String month) {
+    for (final archive in archives) {
+      if (archive['month'] == month) return archive;
+    }
+    return null;
+  }
+}
