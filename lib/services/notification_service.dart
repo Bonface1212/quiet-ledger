@@ -24,6 +24,29 @@ class NotificationService {
   static int _notificationId(String id) =>
       int.parse(id) % 2147483647;
 
+  static Future<void> showInstant({
+    required String id,
+    required String title,
+    required String body,
+  }) async {
+    if (!_initialized) return;
+    await _plugin.show(
+      _notificationId(id),
+      'Quiet Ledger · $title',
+      body,
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'quiet_ledger_activity',
+          'Financial activity',
+          channelDescription: 'Alerts when lending, borrowing, and repayments are recorded.',
+          importance: Importance.high,
+          priority: Priority.high,
+          playSound: true,
+        ),
+      ),
+    );
+  }
+
   static Future<void> scheduleReminder({
     required String id,
     required String title,
