@@ -325,14 +325,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
       ]),
     ]),
   );
-  Widget _metric(String label, double value, IconData icon, Color tint) => Row(children: [
-    Icon(icon, color: tint, size: 17), const SizedBox(width: 8),
-    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(color: Colors.white60, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .8)),
-      const SizedBox(height: 4),
-      Text(money(value), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
-    ])),
-  ]);
 
   Widget _flowCard(double income, double expense) {
     final total = income + expense;
