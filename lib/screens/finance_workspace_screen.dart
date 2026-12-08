@@ -378,7 +378,17 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
             Text(loan['direction'] == 'lent' ? 'YOU LENT' : 'YOU BORROWED', style: const TextStyle(color: AppTheme.muted, fontSize: 9, fontWeight: FontWeight.w900)),
           ]),
           const SizedBox(height: 6),
-          Text('Principal ${money(amount)} · Repaid ${money(repaid)}', style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+          Text(
+            'Principal ${money(amount)} · Repaid ${money(repaid)}',
+            style: const TextStyle(fontSize: 11, color: AppTheme.muted),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            loan['dueDate'] == null
+                ? 'No repayment due date'
+                : 'Due ${(loan['dueDate'] as String).split('T').first}',
+            style: const TextStyle(fontSize: 10, color: AppTheme.muted),
+          ),
           const SizedBox(height: 4),
           Text('Outstanding: ${money(outstanding)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppTheme.navy)),
           if (repayments.isNotEmpty) ...[
