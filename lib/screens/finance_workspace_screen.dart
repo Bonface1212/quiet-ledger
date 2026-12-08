@@ -35,6 +35,7 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
       entries: Hive.box<LedgerEntry>('ledgerEntriesBox'),
       debts: Hive.box<Debt>('debtsBox'),
     );
+    service.archiveCompletedMonths();
   }
 
   String money(num value) => 'KSh ${value.toStringAsFixed(2)}';
