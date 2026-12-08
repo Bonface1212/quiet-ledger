@@ -7,6 +7,7 @@ import '../providers/debt_provider.dart';
 import 'add_transaction_screen.dart';
 import 'add_debt_screen.dart';
 import 'finance_workspace_screen.dart';
+import 'edit_transaction_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -217,17 +218,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _entryTile(LedgerEntry e) {
     final positive = e.type == 'income';
     final color = positive ? const Color(0xFF287A58) : AppTheme.orange;
-    return Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFECE5DB))), child: Row(children: [
-      Container(width: 42, height: 42, decoration: BoxDecoration(color: color.withValues(alpha: .10), borderRadius: BorderRadius.circular(14)), child: Icon(positive ? Icons.south_west_rounded : Icons.north_east_rounded, color: color, size: 19)),
-      const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 13)),
-        const SizedBox(height: 4),
-        Text('${e.category} · ${e.date.day}/${e.date.month}/${e.date.year}', style: const TextStyle(color: Color(0xFF9295A1), fontSize: 10)),
-      ])),
-      const SizedBox(width: 6),
-      Text((positive ? '+' : '−') + money(e.amount), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 11)),
-    ]));
+    return InkWell(
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EditTransactionScreen(entry: e))),
+      borderRadius: BorderRadius.circular(17),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFECE5DB))),
+        child: Row(children: [
+          Container(width: 42, height: 42, decoration: BoxDecoration(color: color.withValues(alpha: .10), borderRadius: BorderRadius.circular(14)), child: Icon(positive ? Icons.south_west_rounded : Icons.north_east_rounded, color: color, size: 19)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 13)),
+            const SizedBox(height: 4),
+            Text('${e.category} · ${e.date.day}/${e.date.month}/${e.date.year}', style: const TextStyle(color: Color(0xFF9295A1), fontSize: 10)),
+          ])),
+          const SizedBox(width: 6),
+          Text((positive ? '+' : '−') + money(e.amount), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 11)),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, color: Color(0xFFB0B2BC), size: 18),
+        ]),
+      ),
+    );
   }
 
   Widget debtPage(List debts, double lent) => ListView(padding: const EdgeInsets.fromLTRB(20,24,20,112), children: [
