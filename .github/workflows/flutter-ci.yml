@@ -27,6 +27,10 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get
+      - name: Generate launcher icon and splash screen
+        run: |
+          dart run flutter_launcher_icons
+          dart run flutter_native_splash:create
       - name: Analyze
         run: flutter analyze --no-fatal-infos
       - name: Run tests
