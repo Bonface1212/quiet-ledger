@@ -2,7 +2,7 @@
 
 **You lend. You plan. You stay financially clear.**
 
-Quiet Ledger is an offline-first personal finance manager built with Flutter. It keeps personal financial records on the device and provides tools to understand monthly cash flow, plan spending, save toward goals, track money lent or borrowed, and keep payment dates visible.
+Quiet Ledger is an offline-first personal finance manager built with Flutter. The Android app name is displayed as **Quiet Ledger**. It keeps personal financial records on the device and provides tools to understand monthly cash flow, plan spending, save toward goals, track money lent or borrowed, and keep payment dates visible.
 
 ## Finance workspace
 
