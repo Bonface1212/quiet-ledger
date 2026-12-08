@@ -91,31 +91,122 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     final lent = oldLent + workspaceLent;
 
     return Scaffold(
-      backgroundColor: AppTheme.cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(child: IndexedStack(index: tab, children: [
         overview(income, expense, lent, entries, month.length),
-        activity(entries),
         debtPage(debts, lent),
-        plans(income, expense),
+        const FinanceWorkspaceScreen(initialTab: 4),
+        profilePage(),
       ])),
-      floatingActionButton: tab == 0 || tab == 1
-          ? FloatingActionButton.extended(onPressed: addTransaction, backgroundColor: AppTheme.orange, foregroundColor: Colors.white, icon: const Icon(Icons.add_rounded), label: const Text('New transaction', style: TextStyle(fontWeight: FontWeight.w800)))
-          : tab == 2
-              ? FloatingActionButton.extended(onPressed: addDebt, backgroundColor: AppTheme.orange, foregroundColor: Colors.white, icon: const Icon(Icons.person_add_alt_1_rounded), label: const Text('Add a record', style: TextStyle(fontWeight: FontWeight.w800)))
-              : null,
-      bottomNavigationBar: NavigationBar(
-        height: 72, backgroundColor: Colors.white,
-        indicatorColor: AppTheme.orange.withValues(alpha: .13),
-        selectedIndex: tab, onDestinationSelected: (v) => setState(() => tab = v),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.swap_vert_rounded), label: 'Activity'),
-          NavigationDestination(icon: Icon(Icons.handshake_outlined), label: 'People'),
-          NavigationDestination(icon: Icon(Icons.flag_outlined), label: 'Plans'),
-        ],
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: FloatingActionButton(
+        onPressed: _showCreateOptions,
+        backgroundColor: const Color(0xFF31966B),
+        foregroundColor: Colors.white,
+        elevation: 5,
+        child: const Icon(Icons.add_rounded, size: 30),
+      ),
+      bottomNavigationBar: BottomAppBar(
+        color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
+        elevation: 10,
+        shape: const CircularNotchedRectangle(),
+        notchMargin: 8,
+        child: SizedBox(height: 62, child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _navItem(0, Icons.home_rounded, 'Home'),
+            _navItem(1, Icons.receipt_long_rounded, 'Records'),
+            const SizedBox(width: 54),
+            _navItem(2, Icons.bar_chart_rounded, 'Reports'),
+            _navItem(3, Icons.person_outline_rounded, 'Profile'),
+          ],
+        )),
       ),
     );
   }
+
+  Widget _navItem(int index, IconData icon, String label) => InkWell(
+    onTap: () => setState(() => tab = index),
+    borderRadius: BorderRadius.circular(14),
+    child: SizedBox(width: 66, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(icon, size: 22, color: tab == index ? const Color(0xFF31966B) : Theme.of(context).colorScheme.onSurface.withValues(alpha: .55)),
+      const SizedBox(height: 3),
+      Text(label, style: TextStyle(fontSize: 10, fontWeight: tab == index ? FontWeight.w900 : FontWeight.w600, color: tab == index ? const Color(0xFF31966B) : Theme.of(context).colorScheme.onSurface.withValues(alpha: .55))),
+    ])),
+  );
+
+  void _showCreateOptions() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Add a new record', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 14),
+          ListTile(leading: const Icon(Icons.handshake_rounded, color: Color(0xFF31966B)), title: const Text('Money lent or borrowed'), subtitle: const Text('Create a person repayment record'), onTap: () { Navigator.pop(sheetContext); addDebt(); }),
+          ListTile(leading: const Icon(Icons.south_west_rounded, color: Color(0xFF31966B)), title: const Text('Income'), subtitle: const Text('Record money received'), onTap: () { Navigator.pop(sheetContext); addTransaction(); }),
+          ListTile(leading: const Icon(Icons.north_east_rounded, color: AppTheme.orange), title: const Text('Expense'), subtitle: const Text('Record money spent'), onTap: () { Navigator.pop(sheetContext); addTransaction(); }),
+        ]),
+      )),
+    );
+  }
+
+  Widget profilePage() => ListView(padding: const EdgeInsets.fromLTRB(20, 24, 20, 110), children: [
+    _heading('Profile', 'Your account and app preferences'),
+    const SizedBox(height: 18),
+    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: AppTheme.navy, borderRadius: BorderRadius.circular(22)), child: Row(children: [
+      const CircleAvatar(radius: 27, backgroundColor: Colors.white24, child: Icon(Icons.person_rounded, color: Colors.white, size: 29)),
+      const SizedBox(width: 13),
+      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Quiet Ledger user', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+        SizedBox(height: 4),
+        Text('Personal finance workspace', style: TextStyle(color: Colors.white70, fontSize: 11)),
+      ])),
+      const Icon(Icons.verified_rounded, color: Color(0xFF9DE0B7)),
+    ])),
+    const SizedBox(height: 22),
+    const Text('PREFERENCES', style: TextStyle(color: AppTheme.muted, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+    const SizedBox(height: 8),
+    ValueListenableBuilder(
+      valueListenable: Hive.box<dynamic>(FinanceWorkspaceService.boxName).listenable(),
+      builder: (context, box, _) {
+        final isDark = box.get('themeMode', defaultValue: 'light') == 'dark';
+        return SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          secondary: Icon(isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded),
+          title: const Text('Dark appearance'),
+          subtitle: Text(isDark ? 'Dark theme is active' : 'Light theme is active'),
+          value: isDark,
+          activeColor: const Color(0xFF31966B),
+          onChanged: (value) => box.put('themeMode', value ? 'dark' : 'light'),
+          tileColor: Theme.of(context).cardTheme.color,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        );
+      },
+    ),
+    const SizedBox(height: 12),
+    const Text('DATA & PRIVACY', style: TextStyle(color: AppTheme.muted, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+    const SizedBox(height: 8),
+    _profileTile(Icons.backup_outlined, 'Backup & restore', 'Protect or restore your records', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceWorkspaceScreen(initialTab: 6)))),
+    _profileTile(Icons.lock_outline_rounded, 'Security & app lock', 'Manage your private finance workspace', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceWorkspaceScreen(initialTab: 7)))),
+    _profileTile(Icons.calendar_month_outlined, 'Budgets, savings & reminders', 'Manage your financial plans', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceWorkspaceScreen(initialTab: 0)))),
+    _profileTile(Icons.picture_as_pdf_outlined, 'Monthly statements', 'View and export monthly PDF records', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceWorkspaceScreen(initialTab: 5)))),
+    const SizedBox(height: 20),
+    Center(child: Text('QUIET LEDGER', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .45), fontWeight: FontWeight.w900, letterSpacing: 2, fontSize: 10))),
+  ]);
+
+  Widget _profileTile(IconData icon, String title, String subtitle, VoidCallback onTap) => Card(
+    margin: const EdgeInsets.only(bottom: 8),
+    child: ListTile(
+      leading: Icon(icon, color: const Color(0xFF31966B)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+      subtitle: Text(subtitle, style: const TextStyle(fontSize: 10)),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: onTap,
+    ),
+  );
 
   void addTransaction() => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddTransactionScreen()));
   void addDebt() => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddDebtScreen()));
