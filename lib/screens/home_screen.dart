@@ -58,6 +58,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   }
 
   int tab = 0;
+  String _recordSearch = '';
+  String _recordFilter = 'All';
   String money(double n) {
     final raw = n.round().toString();
     return 'KSh ${raw.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',')}';
@@ -424,38 +426,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     );
   }
 
-  Widget debtPage(List debts, double lent) => ListView(padding: const EdgeInsets.fromLTRB(20,24,20,112), children: [
-    _heading('People & promises', 'Keep track of what you lend and borrow.'),
-    const SizedBox(height: 12),
-    FilledButton.icon(
-      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceWorkspaceScreen(initialTab: 2))),
-      icon: const Icon(Icons.account_balance_wallet_outlined),
-      label: const Text('Open lending & borrowing records'),
-    ),
-    const SizedBox(height: 14),
-    Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: AppTheme.navy, borderRadius: BorderRadius.circular(23)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('MONEY STILL OUT THERE', style: TextStyle(color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-      const SizedBox(height: 9),
-      Text(money(lent), style: const TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 5),
-      const Text('Outstanding money you have lent', style: TextStyle(color: Colors.white70, fontSize: 11)),
-    ])),
-    const SizedBox(height: 20),
-    const Text('Your records', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 16)),
-    const SizedBox(height: 10),
-    if (debts.isEmpty) _empty('No records yet', 'Add money or items you have lent to someone.')
-    else ...debts.map((d) => Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFECE5DB))), child: Row(children: [
-      Container(width: 42, height: 42, decoration: BoxDecoration(color: d.isSettled ? const Color(0xFFE8F1E9) : const Color(0xFFFFF0E4), borderRadius: BorderRadius.circular(14)), child: Icon(d.isSettled ? Icons.check_rounded : Icons.hourglass_top_rounded, color: d.isSettled ? const Color(0xFF287A58) : AppTheme.orange)),
-      const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(d.personName, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 13)),
-        const SizedBox(height: 4),
-        Text(d.type == 'money' ? money(d.amount ?? 0) : (d.itemName ?? 'Item'), style: const TextStyle(color: Color(0xFF85899A), fontSize: 11)),
-      ])),
-      Text(d.isSettled ? 'Settled' : 'Pending', style: TextStyle(color: d.isSettled ? const Color(0xFF287A58) : AppTheme.orange, fontWeight: FontWeight.w800, fontSize: 10)),
-    ]))),
-  ]);
+  Widget debtPage(List debts, double lent) {
+    final service = FinanceWorkspaceService(box: Hive.box<dynamic>(FinanceWorkspaceService.boxName), entries: Hive.box<LedgerEntry>('ledgerEntriesBox'), debts: Hive.box<Debt>('debtsBox'));
+    final all = service.loans;
+    final filtered = all.where((loan) {
+      final person = (loan['person'] as String).toLowerCase();
+      final amount = (loan['amount'] as num).toDouble();
+      final repaid = (loan['repaid'] as num).toDouble();
+      final dueText = loan['dueDate'] as String?;
+      final due = dueText == null ? null : DateTime.tryParse(dueText);
+      final now = DateTime.now();
+      final overdue = due != null && DateTime(due.year, due.month, due.day).isBefore(DateTime(now.year, now.month, now.day)) && amount > repaid;
+      final status = amount <= repaid ? 'Fully Paid' : overdue ? 'Overdue' : repaid > 0 ? 'Partially Paid' : 'Pending';
+      return person.contains(_recordSearch.toLowerCase()) && (_recordFilter == 'All' || status == _recordFilter);
+    }).toList()..sort((a,b) => (b['createdAt'] as String).compareTo(a['createdAt'] as String));
+    final total = all.length;
+    final overdueCount = all.where((loan) { final dueText = loan['dueDate'] as String?; final due = dueText == null ? null : DateTime.tryParse(dueText); final now = DateTime.now(); return due != null && DateTime(due.year,due.month,due.day).isBefore(DateTime(now.year,now.month,now.day)) && (loan['amount'] as num) > (loan['repaid'] as num); }).length;
+    final paidCount = all.where((loan) => (loan['amount'] as num) <= (loan['repaid'] as num)).length;
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 22, 20, 110), children: [
+      _heading('Your records', 'Every lending and borrowing record in one place.'),
+      const SizedBox(height: 16),
+      TextField(onChanged: (value) => setState(() => _recordSearch = value), decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Search by name or amount', isDense: true)),
+      const SizedBox(height: 10),
+      Wrap(spacing: 6, children: ['All','Pending','Partially Paid','Overdue','Fully Paid'].map((value) => ChoiceChip(label: Text(value, style: const TextStyle(fontSize: 10)), selected: _recordFilter == value, onSelected: (_) => setState(() => _recordFilter = value))).toList()),
+      const SizedBox(height: 14),
+      Row(children: [Expanded(child: _summary('Total records', total.toString(), const Color(0xFFE9ECF6), AppTheme.navy)), const SizedBox(width: 8), Expanded(child: _summary('Overdue', overdueCount.toString(), const Color(0xFFFCE8E6), const Color(0xFFB3261E))), Expanded(child: _summary('Fully paid', paidCount.toString(), const Color(0xFFE8F1E9), const Color(0xFF287A58)))]),
+      const SizedBox(height: 18),
+      Row(children: [const Expanded(child: Text('People records', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16))), TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceWorkspaceScreen(initialTab: 2))), child: const Text('Manage'))]),
+      if (filtered.isEmpty) _empty('No matching records', all.isEmpty ? 'Use the green plus button to add a lending or borrowing record.' : 'Try another search or status filter.'),
+      ...filtered.map((loan) {
+        final amount = (loan['amount'] as num).toDouble(); final repaid = (loan['repaid'] as num).toDouble(); final balance = (amount-repaid).clamp(0,amount).toDouble();
+        final dueText = loan['dueDate'] as String?; final due = dueText == null ? null : DateTime.tryParse(dueText); final now = DateTime.now();
+        final overdue = due != null && DateTime(due.year,due.month,due.day).isBefore(DateTime(now.year,now.month,now.day)) && balance > 0;
+        final status = balance <= .009 ? 'Fully Paid' : overdue ? 'Overdue' : repaid > 0 ? 'Partially Paid' : 'Pending';
+        final color = status == 'Fully Paid' ? const Color(0xFF287A58) : status == 'Overdue' ? const Color(0xFFB3261E) : status == 'Partially Paid' ? AppTheme.orange : AppTheme.muted;
+        return Card(margin: const EdgeInsets.only(bottom: 9), child: InkWell(borderRadius: BorderRadius.circular(18), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceWorkspaceScreen(initialTab: 2))), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [const CircleAvatar(child: Icon(Icons.person_outline_rounded)), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(loan['person'].toString(), style: const TextStyle(fontWeight: FontWeight.w900)), Text(loan['direction'] == 'lent' ? 'Money lent' : 'Money borrowed', style: const TextStyle(color: AppTheme.muted, fontSize: 10))])), Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)), child: Text(status, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w800)))]),
+          const SizedBox(height: 12),
+          Row(children: [Expanded(child: _recordAmount('Original', amount)), Expanded(child: _recordAmount('Repaid', repaid)), Expanded(child: _recordAmount('Balance', balance))]),
+          const SizedBox(height: 10),
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: amount <= 0 ? 0 : (repaid/amount).clamp(0.0,1.0), minHeight: 6, color: const Color(0xFF31966B))),
+          const SizedBox(height: 7), Text(dueText == null ? 'No due date set' : 'Due ' + dueText.split('T').first, style: const TextStyle(color: AppTheme.muted, fontSize: 10)),
+        ]))));
+      }),
+    ]);
+  }
 
+  Widget _recordAmount(String label, double amount) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 9)), const SizedBox(height: 3), Text(money(amount), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900))]);
   Widget plans(double income, double expense) => ListView(
     padding: const EdgeInsets.fromLTRB(20,24,20,40),
     children: [
