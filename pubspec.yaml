@@ -17,6 +17,9 @@ dependencies:
   pdf: ^3.11.3
   printing: ^5.14.2
   timezone: ^0.9.4
+  path_provider: ^2.1.5
+  share_plus: ^10.1.4
+  file_picker: ^8.1.7
 
 dev_dependencies:
   hive_generator: ^2.0.1
