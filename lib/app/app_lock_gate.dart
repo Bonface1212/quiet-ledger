@@ -20,6 +20,7 @@ class _AppLockGateState extends State<AppLockGate>
   @override
   void initState() {
     super.initState();
+    unlocked = !AppLockService.isEnabled;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _authenticate());
   }
