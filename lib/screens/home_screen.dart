@@ -77,7 +77,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     final month = entries.where((e) => e.date.year == now.year && e.date.month == now.month).toList();
     final income = month.where((e) => e.type == 'income').fold<double>(0, (s,e) => s + e.amount);
     final expense = month.where((e) => e.type == 'expense').fold<double>(0, (s,e) => s + e.amount);
-    final lent = debts.where((d) => !d.isSettled && d.type == 'money').fold<double>(0, (s,d) => s + (d.amount ?? 0));
+    final oldLent = debts.where((d) => !d.isSettled && d.type == 'money').fold<double>(0, (s,d) => s + (d.amount ?? 0));
+    final finance = FinanceWorkspaceService(
+      box: Hive.box<dynamic>(FinanceWorkspaceService.boxName),
+      entries: Hive.box<LedgerEntry>('ledgerEntriesBox'),
+      debts: Hive.box<Debt>('debtsBox'),
+    );
+    final workspaceLent = finance.loans.where((loan) => loan['direction'] == 'lent').fold<double>(0, (sum, loan) => sum + ((loan['amount'] as num).toDouble() - (loan['repaid'] as num).toDouble()));
+    final lent = oldLent + workspaceLent;
 
     return Scaffold(
       backgroundColor: AppTheme.cream,
@@ -281,7 +288,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
 
   Widget debtPage(List debts, double lent) => ListView(padding: const EdgeInsets.fromLTRB(20,24,20,112), children: [
     _heading('People & promises', 'Keep track of what you lend and borrow.'),
-    const SizedBox(height: 20),
+    const SizedBox(height: 12),
+    FilledButton.icon(
+      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceWorkspaceScreen(initialTab: 2))),
+      icon: const Icon(Icons.account_balance_wallet_outlined),
+      label: const Text('Open lending & borrowing records'),
+    ),
+    const SizedBox(height: 14),
     Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: AppTheme.navy, borderRadius: BorderRadius.circular(23)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('MONEY STILL OUT THERE', style: TextStyle(color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
       const SizedBox(height: 9),
