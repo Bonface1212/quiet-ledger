@@ -17,6 +17,7 @@ class FinanceWorkspaceScreen extends StatefulWidget {
 class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
   late final FinanceWorkspaceService service;
   bool busy = false;
+  DateTime selectedReminderDate = DateTime.now();
 
   @override
   void initState() {
@@ -370,22 +371,46 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
 
   Widget _reminders() {
     final values = [...service.reminders]..sort((a,b) => DateTime.parse(a['dueDate'] as String).compareTo(DateTime.parse(b['dueDate'] as String)));
+    final selected = values.where((item) {
+      final date = DateTime.parse(item['dueDate'] as String);
+      return date.year == selectedReminderDate.year &&
+        date.month == selectedReminderDate.month &&
+        date.day == selectedReminderDate.day;
+    }).toList();
     return ListView(padding: const EdgeInsets.all(18), children: [
-      _intro('Never miss a payment', 'Keep a private list of bills, repayments, and important money dates.'),
-      const SizedBox(height: 14),
-      ...values.map((item) => _panel(Row(children: [
+      _intro('Your money calendar', 'View payment dates and keep bills, repayments, and important financial tasks in one place.'),
+      const SizedBox(height: 12),
+      _panel(CalendarDatePicker(
+        initialDate: selectedReminderDate,
+        firstDate: DateTime(2020),
+        lastDate: DateTime(2100),
+        onDateChanged: (date) => setState(() => selectedReminderDate = date),
+      )),
+      const SizedBox(height: 12),
+      Text('Due on ${selectedReminderDate.day}/${selectedReminderDate.month}/${selectedReminderDate.year}', style: const TextStyle(color: AppTheme.navy, fontSize: 15, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 8),
+      ...selected.map((item) => _panel(Row(children: [
         Checkbox(value: item['completed'] == true, onChanged: (value) async {
           await service.completeReminder(item['id'] as String, value ?? false); refresh();
-        }),
+        })),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${item['title']}', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, decoration: item['completed'] == true ? TextDecoration.lineThrough : null)),
-          Text('${(item['dueDate'] as String).split('T').first} · ${item['amount'] == null ? 'No amount' : money(item['amount'] as num)}', style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+          Text(item['amount'] == null ? 'No amount attached' : money(item['amount'] as num), style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
         ])),
         IconButton(onPressed: () async { await service.deleteReminder(item['id'] as String); refresh(); }, icon: const Icon(Icons.delete_outline)),
       ]))),
-      if (values.isEmpty) _empty('No reminders yet', 'Add a reminder for rent, bills, school fees, repayments, or subscriptions.'),
-      const SizedBox(height: 12),
+      if (selected.isEmpty) _empty('Nothing scheduled for this day', 'Choose another date or add a payment reminder.'),
+      const SizedBox(height: 14),
       FilledButton.icon(onPressed: _addReminder, icon: const Icon(Icons.add_alert), label: const Text('Add a reminder')),
+      const SizedBox(height: 18),
+      const Text('Upcoming reminders', style: TextStyle(color: AppTheme.navy, fontSize: 15, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 8),
+      ...values.where((item) => item['completed'] != true && !DateTime.parse(item['dueDate'] as String).isBefore(DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day))).take(6).map((item) => _panel(ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text('${item['title']}', style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, fontSize: 12)),
+        subtitle: Text((item['dueDate'] as String).split('T').first, style: const TextStyle(color: AppTheme.muted, fontSize: 10)),
+        trailing: item['amount'] == null ? null : Text(money(item['amount'] as num), style: const TextStyle(color: AppTheme.orange, fontWeight: FontWeight.w900, fontSize: 11)),
+      ))),
     ]);
   }
 
