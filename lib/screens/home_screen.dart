@@ -343,6 +343,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceWorkspaceScreen())),
             child: const Text('Open financial workspace'),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceWorkspaceScreen(initialTab: 5))),
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            label: const Text('Open monthly PDF records'),
+          ),
         ]),
       ),
       const SizedBox(height: 18),
