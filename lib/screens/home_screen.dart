@@ -365,17 +365,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.w900)),
   ]));
 
-  Widget _plan(IconData icon, String title, String subtitle, String tag, Color bg, Color fg) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(19), border: Border.all(color: const Color(0xFFECE5DB))), child: Row(children: [
-    Container(width: 46, height: 46, decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(15)), child: Icon(icon, color: fg)),
-    const SizedBox(width: 13),
-    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 13)),
-      const SizedBox(height: 4),
-      Text(subtitle, style: const TextStyle(color: Color(0xFF85899A), fontSize: 10)),
-    ])),
-    Text(tag, style: TextStyle(color: fg, fontWeight: FontWeight.w900, fontSize: 9, letterSpacing: 1)),
-  ]));
-
   Widget _empty(String title, String message) => Container(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFECE5DB))), child: Column(children: [
     Container(width: 54, height: 54, decoration: BoxDecoration(color: AppTheme.orange.withValues(alpha: .12), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.auto_awesome_rounded, color: AppTheme.orange, size: 25)),
     const SizedBox(height: 13),
