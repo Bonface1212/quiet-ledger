@@ -96,7 +96,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(child: IndexedStack(index: tab, children: [
-        overview(income, expense, lent, entries, month.length),
+        overview(income, expense, lent, workspaceBorrowed, entries, month.length),
         debtPage(debts, lent),
         const FinanceWorkspaceScreen(initialTab: 4),
         profilePage(),
@@ -182,7 +182,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
           title: const Text('Dark appearance'),
           subtitle: Text(isDark ? 'Dark theme is active' : 'Light theme is active'),
           value: isDark,
-          activeColor: const Color(0xFF31966B),
+          activeThumbColor: const Color(0xFF31966B),
           onChanged: (value) => box.put('themeMode', value ? 'dark' : 'light'),
           tileColor: Theme.of(context).cardTheme.color,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -214,7 +214,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   void addTransaction() => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddTransactionScreen()));
   void addDebt() => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddDebtScreen()));
 
-  Widget overview(double income, double expense, double lent, List<LedgerEntry> entries, int monthCount) {
+  Widget overview(double income, double expense, double lent, double borrowed, List<LedgerEntry> entries, int monthCount) {
     final recent = [...entries]..sort((a,b) => b.date.compareTo(a.date));
     return ListView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 112), children: [
       Row(children: [
@@ -269,7 +269,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
         ),
       ]),
       const SizedBox(height: 23),
-      _balanceCard(lent, workspaceBorrowed),
+      _balanceCard(lent, borrowed),
       const SizedBox(height: 23),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         const Text('Your money at a glance', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 17)),
