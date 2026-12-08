@@ -43,7 +43,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _archiveCompletedMonths();
+    if (state == AppLifecycleState.resumed) {
+      _archiveCompletedMonths();
+    }
   }
 
   @override
