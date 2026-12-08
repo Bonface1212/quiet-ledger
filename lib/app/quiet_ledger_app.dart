@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../screens/home_screen.dart';
+import 'app_lock_gate.dart';
 import '../theme/app_theme.dart';
 
 class QuietLedgerApp extends StatelessWidget {
@@ -10,7 +11,7 @@ class QuietLedgerApp extends StatelessWidget {
     return MaterialApp(
       title: 'Quiet Ledger',
       theme: AppTheme.lightTheme,
-      home: const HomeScreen(),
+      home: const AppLockGate(child: HomeScreen()),
       debugShowCheckedModeBanner: false,
     );
   }
