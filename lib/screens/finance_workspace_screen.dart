@@ -1,0 +1,400 @@
+import 'package:flutter/material.dart';
+import 'package:hive/hive.dart';
+import 'package:printing/printing.dart';
+import '../models/debt.dart';
+import '../models/ledger_entry.dart';
+import '../services/finance_workspace_service.dart';
+import '../services/monthly_pdf_service.dart';
+import '../theme/app_theme.dart';
+
+class FinanceWorkspaceScreen extends StatefulWidget {
+  const FinanceWorkspaceScreen({super.key});
+
+  @override
+  State<FinanceWorkspaceScreen> createState() => _FinanceWorkspaceScreenState();
+}
+
+class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
+  late final FinanceWorkspaceService service;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    service = FinanceWorkspaceService(
+      box: Hive.box<dynamic>(FinanceWorkspaceService.boxName),
+      entries: Hive.box<LedgerEntry>('ledgerEntriesBox'),
+      debts: Hive.box<Debt>('debtsBox'),
+    );
+  }
+
+  String money(num value) => 'KSh ${value.toStringAsFixed(2)}';
+  void refresh() => setState(() {});
+
+  Future<void> _download(Map<String, dynamic> report) async {
+    setState(() => busy = true);
+    try {
+      final bytes = await MonthlyPdfService.build(report);
+      await Printing.sharePdf(bytes: bytes, filename: 'Quiet-Ledger-${report['month']}.pdf');
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not create PDF: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<String?> _textDialog(String title, String label, {String? initial}) async {
+    final controller = TextEditingController(text: initial ?? '');
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: TextField(controller: controller, autofocus: true, decoration: InputDecoration(labelText: label)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            if (controller.text.trim().isNotEmpty) Navigator.pop(context, controller.text.trim());
+          }, child: const Text('Save')),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  Future<double?> _amountDialog(String title, String label, {double? maximum}) async {
+    final controller = TextEditingController();
+    final result = await showDialog<double>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(labelText: label, helperText: maximum == null ? null : 'Maximum: ${money(maximum)}'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            final value = double.tryParse(controller.text.trim());
+            if (value != null && value > 0 && (maximum == null || value <= maximum)) Navigator.pop(context, value);
+          }, child: const Text('Save')),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> _addBudget() async {
+    final name = await _textDialog('New budget', 'Budget name');
+    if (name == null || !mounted) return;
+    final limit = await _amountDialog('Set spending limit', 'Monthly limit (KSh)');
+    if (limit == null || !mounted) return;
+    final category = await _textDialog('Choose category', 'Use an expense category, e.g. Food');
+    if (category == null) return;
+    await service.addBudget(name: name, category: category, limit: limit);
+    refresh();
+  }
+
+  Future<void> _addGoal() async {
+    final name = await _textDialog('New savings goal', 'What are you saving for?');
+    if (name == null || !mounted) return;
+    final target = await _amountDialog('Set your target', 'Target amount (KSh)');
+    if (target == null || !mounted) return;
+    final saved = await _amountDialog('Starting amount', 'Already saved (KSh)') ?? 0;
+    await service.addGoal(name: name, target: target, initialSaved: saved);
+    refresh();
+  }
+
+  Future<void> _addLoan() async {
+    final person = await _textDialog('Add a people record', 'Person or institution');
+    if (person == null || !mounted) return;
+    final amount = await _amountDialog('Record amount', 'Principal (KSh)');
+    if (amount == null || !mounted) return;
+    String direction = 'lent';
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Which direction?'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.north_east), title: const Text('I lent money'), onTap: () => Navigator.pop(context, 'lent')),
+          ListTile(leading: const Icon(Icons.south_west), title: const Text('I borrowed money'), onTap: () => Navigator.pop(context, 'borrowed')),
+        ]),
+      ),
+    );
+    if (selected == null) return;
+    direction = selected;
+    final note = await _textDialog('Add a note', 'Optional details') ?? '';
+    await service.addLoan(person: person, direction: direction, amount: amount, note: note);
+    refresh();
+  }
+
+  Future<void> _addReminder() async {
+    final title = await _textDialog('New payment reminder', 'What should you remember?');
+    if (title == null || !mounted) return;
+    final date = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (date == null) return;
+    final amount = await _amountDialog('Reminder amount', 'Amount (KSh)') ;
+    final note = await _textDialog('Reminder note', 'Optional note') ?? '';
+    await service.addReminder(title: title, dueDate: date, amount: amount, note: note);
+    refresh();
+  }
+
+  Future<void> _repay(Map<String, dynamic> loan) async {
+    final principal = (loan['amount'] as num).toDouble();
+    final repaid = (loan['repaid'] as num).toDouble();
+    final amount = await _amountDialog('Record repayment', 'Amount (KSh)', maximum: (principal - repaid).clamp(0, principal).toDouble());
+    if (amount == null) return;
+    await service.recordRepayment(loan['id'] as String, amount);
+    refresh();
+  }
+
+  Map<String, dynamic> _currentReport() {
+    final now = DateTime.now();
+    final entries = Hive.box<LedgerEntry>('ledgerEntriesBox').values.where((e) =>
+      e.date.year == now.year && e.date.month == now.month).map((e) => {
+        'title': e.title, 'category': e.category, 'type': e.type,
+        'amount': e.amount, 'date': e.date.toIso8601String(), 'note': e.note ?? '',
+      }).toList();
+    final debts = Hive.box<Debt>('debtsBox').values.where((e) =>
+      e.dateLent.year == now.year && e.dateLent.month == now.month).map((e) => {
+        'person': e.personName, 'type': e.type, 'amount': e.amount ?? 0,
+        'item': e.itemName ?? '', 'settled': e.isSettled,
+        'date': e.dateLent.toIso8601String(), 'note': e.notes ?? '',
+      }).toList();
+    return {
+      'month': '${now.year}-${now.month.toString().padLeft(2, '0')} (current)',
+      'transactions': entries,
+      'legacyPeopleRecords': debts,
+      'loans': service.loans.where((loan) {
+        final date = DateTime.parse(loan['createdAt'] as String);
+        return date.year == now.year && date.month == now.month;
+      }).toList(),
+      'budgets': service.budgets,
+      'goals': service.goals,
+      'reminders': service.reminders.where((item) {
+        final date = DateTime.parse(item['dueDate'] as String);
+        return date.year == now.year && date.month == now.month;
+      }).toList(),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 5,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Your financial workspace'),
+          bottom: const TabBar(
+            isScrollable: true,
+            labelColor: AppTheme.navy,
+            indicatorColor: AppTheme.orange,
+            tabs: [
+              Tab(text: 'Budgets'), Tab(text: 'Savings'), Tab(text: 'People'),
+              Tab(text: 'Reminders'), Tab(text: 'Monthly records'),
+            ],
+          ),
+        ),
+        body: TabBarView(children: [
+          _budgets(), _goals(), _loans(), _reminders(), _reports(),
+        ]),
+      ),
+    );
+  }
+
+  Widget _budgets() {
+    final values = service.budgets;
+    final now = DateTime.now();
+    return ListView(padding: const EdgeInsets.all(18), children: [
+      _intro('Spend with a plan', 'Set monthly limits and see how much of each budget you have used.'),
+      const SizedBox(height: 14),
+      ...values.map((item) {
+        final limit = (item['limit'] as num).toDouble();
+        final spent = service.spentForCategory(item['category'] as String, now);
+        final progress = limit <= 0 ? 0.0 : (spent / limit).clamp(0.0, 1.0);
+        final over = spent > limit;
+        return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('${item['name']}', style: const TextStyle(fontWeight: FontWeight.w900, color: AppTheme.navy))),
+            IconButton(onPressed: () async { await service.deleteBudget(item['id'] as String); refresh(); }, icon: const Icon(Icons.delete_outline)),
+          ]),
+          Text('${item['category']} · ${money(spent)} of ${money(limit)}', style: const TextStyle(fontSize: 12, color: AppTheme.muted)),
+          const SizedBox(height: 10),
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 9, color: over ? Colors.red : AppTheme.orange, backgroundColor: AppTheme.cream)),
+          const SizedBox(height: 6),
+          Text(over ? 'Over budget by ${money(spent - limit)}' : '${money(limit - spent)} remaining', style: TextStyle(fontSize: 11, color: over ? Colors.red : AppTheme.muted, fontWeight: FontWeight.w700)),
+        ]));
+      }),
+      if (values.isEmpty) _empty('No budgets yet', 'Create a category budget to keep spending under control.'),
+      const SizedBox(height: 12),
+      FilledButton.icon(onPressed: _addBudget, icon: const Icon(Icons.add), label: const Text('Create a budget')),
+    ]);
+  }
+
+  Widget _goals() {
+    final values = service.goals;
+    return ListView(padding: const EdgeInsets.all(18), children: [
+      _intro('Make progress visible', 'Create savings goals and record contributions as you put money aside.'),
+      const SizedBox(height: 14),
+      ...values.map((item) {
+        final target = (item['target'] as num).toDouble();
+        final saved = (item['saved'] as num).toDouble();
+        final progress = target <= 0 ? 0.0 : (saved / target).clamp(0.0, 1.0);
+        return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('${item['name']}', style: const TextStyle(fontWeight: FontWeight.w900, color: AppTheme.navy))),
+            IconButton(onPressed: () async { await service.deleteGoal(item['id'] as String); refresh(); }, icon: const Icon(Icons.delete_outline)),
+          ]),
+          Text('${money(saved)} saved of ${money(target)}', style: const TextStyle(fontSize: 12, color: AppTheme.muted)),
+          const SizedBox(height: 10),
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 9, color: const Color(0xFF4E9B72), backgroundColor: AppTheme.cream)),
+          const SizedBox(height: 6),
+          Text('${(progress * 100).toStringAsFixed(0)}% complete · ${money((target - saved).clamp(0, target))} to go', style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(onPressed: () async {
+            final amount = await _amountDialog('Add savings', 'Contribution (KSh)');
+            if (amount != null) { await service.contributeToGoal(item['id'] as String, amount); refresh(); }
+          }, icon: const Icon(Icons.add), label: const Text('Add contribution')),
+        ]));
+      }),
+      if (values.isEmpty) _empty('No savings goals yet', 'Choose something important and start saving towards it.'),
+      const SizedBox(height: 12),
+      FilledButton.icon(onPressed: _addGoal, icon: const Icon(Icons.add), label: const Text('Create a savings goal')),
+    ]);
+  }
+
+  Widget _loans() {
+    final values = service.loans;
+    final lent = values.where((e) => e['direction'] == 'lent').fold<double>(0, (s,e) => s + ((e['amount'] as num).toDouble() - (e['repaid'] as num).toDouble()));
+    final borrowed = values.where((e) => e['direction'] == 'borrowed').fold<double>(0, (s,e) => s + ((e['amount'] as num).toDouble() - (e['repaid'] as num).toDouble()));
+    return ListView(padding: const EdgeInsets.all(18), children: [
+      _intro('Money between people', 'Track money you lend, money you borrow, and every repayment.'),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(child: _stat('Still owed to you', lent, const Color(0xFF287A58))),
+        const SizedBox(width: 9),
+        Expanded(child: _stat('You still owe', borrowed, AppTheme.orange)),
+      ]),
+      const SizedBox(height: 12),
+      ...values.map((loan) {
+        final amount = (loan['amount'] as num).toDouble();
+        final repaid = (loan['repaid'] as num).toDouble();
+        final outstanding = (amount - repaid).clamp(0, amount).toDouble();
+        final repayments = List<Map<String, dynamic>>.from((loan['repayments'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)));
+        return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('${loan['person']}', style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900))),
+            Text(loan['direction'] == 'lent' ? 'YOU LENT' : 'YOU BORROWED', style: const TextStyle(color: AppTheme.muted, fontSize: 9, fontWeight: FontWeight.w900)),
+          ]),
+          const SizedBox(height: 6),
+          Text('Principal ${money(amount)} · Repaid ${money(repaid)}', style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+          const SizedBox(height: 4),
+          Text('Outstanding: ${money(outstanding)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppTheme.navy)),
+          if (repayments.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('${repayments.length} repayment record(s)', style: const TextStyle(fontSize: 10, color: AppTheme.muted)),
+          ],
+          if (outstanding > 0) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => _repay(loan), child: const Text('Record repayment'))),
+          if (outstanding == 0) const Text('Fully repaid', style: TextStyle(color: Color(0xFF287A58), fontWeight: FontWeight.w800, fontSize: 11)),
+        ]));
+      }),
+      if (values.isEmpty) _empty('No lending or borrowing yet', 'Add a record when you lend money or borrow from someone.'),
+      const SizedBox(height: 12),
+      FilledButton.icon(onPressed: _addLoan, icon: const Icon(Icons.add), label: const Text('Add lending / borrowing record')),
+    ]);
+  }
+
+  Widget _reminders() {
+    final values = [...service.reminders]..sort((a,b) => DateTime.parse(a['dueDate'] as String).compareTo(DateTime.parse(b['dueDate'] as String)));
+    return ListView(padding: const EdgeInsets.all(18), children: [
+      _intro('Never miss a payment', 'Keep a private list of bills, repayments, and important money dates.'),
+      const SizedBox(height: 14),
+      ...values.map((item) => _panel(Row(children: [
+        Checkbox(value: item['completed'] == true, onChanged: (value) async {
+          await service.completeReminder(item['id'] as String, value ?? false); refresh();
+        }),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${item['title']}', style: TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w800, decoration: item['completed'] == true ? TextDecoration.lineThrough : null)),
+          Text('${(item['dueDate'] as String).split('T').first} · ${item['amount'] == null ? 'No amount' : money(item['amount'] as num)}', style: const TextStyle(fontSize: 11, color: AppTheme.muted)),
+        ])),
+        IconButton(onPressed: () async { await service.deleteReminder(item['id'] as String); refresh(); }, icon: const Icon(Icons.delete_outline)),
+      ]))),
+      if (values.isEmpty) _empty('No reminders yet', 'Add a reminder for rent, bills, school fees, repayments, or subscriptions.'),
+      const SizedBox(height: 12),
+      FilledButton.icon(onPressed: _addReminder, icon: const Icon(Icons.add_alert), label: const Text('Add a reminder')),
+    ]);
+  }
+
+  Widget _reports() {
+    final records = [...service.archives]..sort((a,b) => (b['month'] as String).compareTo(a['month'] as String));
+    final current = _currentReport();
+    return ListView(padding: const EdgeInsets.all(18), children: [
+      _intro('Your financial history', 'Each completed month is kept as a separate record. Download a PDF whenever you need it.'),
+      const SizedBox(height: 14),
+      _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('CURRENT MONTH · LIVE REPORT', style: TextStyle(fontSize: 10, color: AppTheme.muted, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        const SizedBox(height: 6),
+        Text(current['month'] as String, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900, fontSize: 17)),
+        const SizedBox(height: 5),
+        Text('${(current['transactions'] as List).length} transactions · not yet closed', style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(onPressed: busy ? null : () => _download(current), icon: const Icon(Icons.download_rounded), label: const Text('Download current month PDF')),
+      ])),
+      const SizedBox(height: 8),
+      if (records.isEmpty) _empty('No closed months yet', 'Your first monthly archive will be created automatically when a new month begins and you open the app.'),
+      ...records.map((record) => _panel(Row(children: [
+        const Icon(Icons.picture_as_pdf_outlined, color: AppTheme.orange, size: 28),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(record['month'] as String, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900)),
+          Text('${(record['transactions'] as List? ?? []).length} transactions · saved archive', style: const TextStyle(color: AppTheme.muted, fontSize: 10)),
+        ])),
+        IconButton(onPressed: busy ? null : () => _download(record), icon: const Icon(Icons.download_rounded, color: AppTheme.navy), tooltip: 'Download PDF'),
+      ]))),
+      const SizedBox(height: 8),
+      const Text('Monthly archives are stored on this device. Keep a backup of your phone data if you change or reset your device.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.5)),
+    ]);
+  }
+
+  Widget _intro(String title, String subtitle) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(title, style: const TextStyle(color: AppTheme.navy, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.5)),
+    const SizedBox(height: 5),
+    Text(subtitle, style: const TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
+  ]);
+
+  Widget _panel(Widget child) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppTheme.line)),
+    child: child,
+  );
+
+  Widget _stat(String label, double value, Color color) => Container(
+    padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(color: color.withValues(alpha: .09), borderRadius: BorderRadius.circular(16)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 5),
+      Text(money(value), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 15)),
+    ]),
+  );
+
+  Widget _empty(String title, String subtitle) => _panel(Column(children: [
+    const Icon(Icons.auto_awesome_outlined, color: AppTheme.orange, size: 28),
+    const SizedBox(height: 8),
+    Text(title, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w900)),
+    const SizedBox(height: 4),
+    Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
+  ]));
+}
