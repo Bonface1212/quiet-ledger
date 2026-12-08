@@ -283,7 +283,7 @@ class FinanceWorkspaceService {
             'person': loan['person'], 'direction': loan['direction'],
             'amount': principal, 'repaid': monthRepaid,
             'outstanding': (principal - repaidToDate).clamp(0, principal),
-            'createdAt': loan['createdAt'], 'repayments': repaymentEvents,
+            'createdAt': loan['createdAt'], 'dueDate': loan['dueDate'], 'repayments': repaymentEvents,
             'note': loan['note'] ?? '',
           });
         }
