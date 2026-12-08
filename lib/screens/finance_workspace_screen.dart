@@ -44,7 +44,10 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
     setState(() => busy = true);
     try {
       final bytes = await MonthlyPdfService.build(report);
-      await Printing.sharePdf(bytes: bytes, filename: 'Quiet-Ledger-${report['month']}.pdf');
+      await Printing.layoutPdf(
+        name: 'Quiet-Ledger-${report['month']}.pdf',
+        onLayout: (_) async => bytes,
+      );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
