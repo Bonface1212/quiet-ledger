@@ -170,12 +170,12 @@ class FinanceWorkspaceService {
     values[index]['completed'] = completed;
     await _save('reminders', values);
     final reminder = values[index];
-    final id = reminder['id'] as String;
+    final reminderId = reminder['id'] as String;
     if (completed) {
-      await NotificationService.cancelReminder(id);
+      await NotificationService.cancelReminder(reminderId);
     } else {
       await NotificationService.scheduleReminder(
-        id: id,
+        id: reminderId,
         title: reminder['title'] as String,
         dueDate: DateTime.parse(reminder['dueDate'] as String),
         note: reminder['note'] as String?,
