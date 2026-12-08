@@ -161,24 +161,34 @@ class _FinanceWorkspaceScreenState extends State<FinanceWorkspaceScreen> {
 
   List<Map<String, dynamic>> _loansForMonth(DateTime month) {
     final result = <Map<String, dynamic>>[];
+    final monthStart = DateTime(month.year, month.month, 1);
+    final monthEnd = DateTime(month.year, month.month + 1, 1);
     for (final loan in service.loans) {
       final created = DateTime.parse(loan['createdAt'] as String);
-      final repayments = List<Map<String, dynamic>>.from(
+      if (!created.isBefore(monthEnd)) continue;
+      final allRepayments = List<Map<String, dynamic>>.from(
         (loan['repayments'] as List? ?? []).map((item) => Map<String, dynamic>.from(item as Map)),
-      ).where((item) {
+      );
+      final repaymentsToDate = allRepayments.where((item) =>
+        DateTime.parse(item['date'] as String).isBefore(monthEnd)
+      ).toList();
+      final repaymentsThisMonth = repaymentsToDate.where((item) {
         final date = DateTime.parse(item['date'] as String);
-        return date.year == month.year && date.month == month.month;
+        return !date.isBefore(monthStart);
       }).toList();
-      if ((created.year == month.year && created.month == month.month) || repayments.isNotEmpty) {
-        final repaidThisMonth = repayments.fold<double>(
-          0, (sum, item) => sum + (item['amount'] as num).toDouble(),
-        );
-        result.add({
-          ...loan,
-          'repaid': repaidThisMonth,
-          'repayments': repayments,
-        });
-      }
+      final repaidThisMonth = repaymentsThisMonth.fold<double>(
+        0, (sum, item) => sum + (item['amount'] as num).toDouble(),
+      );
+      final repaidToDate = repaymentsToDate.fold<double>(
+        0, (sum, item) => sum + (item['amount'] as num).toDouble(),
+      );
+      final principal = (loan['amount'] as num).toDouble();
+      result.add({
+        ...loan,
+        'repaid': repaidThisMonth,
+        'outstanding': (principal - repaidToDate).clamp(0, principal),
+        'repayments': repaymentsThisMonth,
+      });
     }
     return result;
   }
