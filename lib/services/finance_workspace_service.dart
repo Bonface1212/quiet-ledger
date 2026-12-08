@@ -88,6 +88,7 @@ class FinanceWorkspaceService {
       'createdAt': DateTime.now().toIso8601String(), 'active': true,
     });
     await _save('budgets', values);
+    await addActivityNotification(title: 'Budget created', body: '$name budget set for KSh ${limit.toStringAsFixed(2)} in $category.', type: 'budget');
   }
 
   Future<void> deleteBudget(String id) async {
@@ -115,6 +116,7 @@ class FinanceWorkspaceService {
       'active': true,
     });
     await _save('goals', values);
+    await addActivityNotification(title: 'Savings goal created', body: '$name goal created with a target of KSh ${target.toStringAsFixed(2)}.', type: 'goal');
   }
 
   Future<void> contributeToGoal(String id, double amount) async {
@@ -128,6 +130,7 @@ class FinanceWorkspaceService {
     contributions.add({'amount': amount, 'date': DateTime.now().toIso8601String()});
     values[index]['contributions'] = contributions;
     await _save('goals', values);
+    await addActivityNotification(title: 'Savings contribution added', body: 'KSh ${amount.toStringAsFixed(2)} added to ${values[index]['name']}.', type: 'goal');
   }
 
   Future<void> deleteGoal(String id) async {
@@ -195,8 +198,8 @@ class FinanceWorkspaceService {
     final remaining = (principal - repaid - amount).clamp(0, principal).toDouble();
     final fullyRepaid = remaining <= 0.009;
     await addActivityNotification(
-      title: fullyRepaid ? 'Loan fully repaid' : 'Repayment received',
-      body: 'KSh ${amount.toStringAsFixed(2)} recorded for ${loan['person']}. Remaining: KSh ${remaining.toStringAsFixed(2)}.',
+      title: fullyRepaid ? 'Record settled' : 'Repayment received',
+      body: fullyRepaid ? 'The full KSh ${principal.toStringAsFixed(2)} for ${loan['person']} has been repaid. Remaining balance: KSh 0.00. Status: Fully Paid.' : 'KSh ${amount.toStringAsFixed(2)} received from ${loan['person']}. KSh ${remaining.toStringAsFixed(2)} remaining. Status: Partially Paid.',
       type: 'repayment',
     );
   }
@@ -223,6 +226,7 @@ class FinanceWorkspaceService {
       'amount': amount, 'note': note ?? '', 'completed': false, 'active': true,
     });
     await _save('reminders', values);
+    await addActivityNotification(title: 'Reminder created', body: '$title scheduled for ${dueDate.toLocal().toString().split(' ').first}.', type: 'reminder');
     await NotificationService.scheduleReminder(
       id: id, title: title, dueDate: dueDate, note: note,
     );
