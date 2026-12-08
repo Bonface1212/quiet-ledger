@@ -38,7 +38,7 @@ class FinanceWorkspaceService {
     required String category,
     required double limit,
   }) async {
-    final values = budgets;
+    final values = _list('budgets');
     values.add({
       'id': _id(), 'name': name, 'category': category, 'limit': limit,
       'createdAt': DateTime.now().toIso8601String(), 'active': true,
@@ -61,7 +61,7 @@ class FinanceWorkspaceService {
     required double initialSaved,
     DateTime? deadline,
   }) async {
-    final values = goals;
+    final values = _list('goals');
     values.add({
       'id': _id(), 'name': name, 'target': target, 'saved': initialSaved,
       'deadline': deadline?.toIso8601String(),
@@ -102,7 +102,7 @@ class FinanceWorkspaceService {
     DateTime? dueDate,
     String? note,
   }) async {
-    final values = loans;
+    final values = _list('loans');
     values.add({
       'id': _id(), 'person': person, 'direction': direction,
       'amount': amount, 'repaid': 0.0,
@@ -164,7 +164,7 @@ class FinanceWorkspaceService {
   }
 
   Future<void> completeReminder(String id, bool completed) async {
-    final values = reminders;
+    final values = _list('reminders');
     final index = values.indexWhere((item) => item['id'] == id);
     if (index < 0) return;
     values[index]['completed'] = completed;
