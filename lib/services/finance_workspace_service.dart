@@ -193,12 +193,20 @@ class FinanceWorkspaceService {
     final dates = <DateTime>[
       ...entries.values.map((entry) => DateTime(entry.date.year, entry.date.month)),
       ...debts.values.map((debt) => DateTime(debt.dateLent.year, debt.dateLent.month)),
-      ...loans.map((item) {
+      ..._list('loans').map((item) {
         final date = DateTime.parse(item['createdAt'] as String);
         return DateTime(date.year, date.month);
       }),
-      ...reminders.map((item) {
+      ..._list('reminders').map((item) {
         final date = DateTime.parse(item['dueDate'] as String);
+        return DateTime(date.year, date.month);
+      }),
+      ..._list('budgets').map((item) {
+        final date = DateTime.parse(item['createdAt'] as String);
+        return DateTime(date.year, date.month);
+      }),
+      ..._list('goals').map((item) {
+        final date = DateTime.parse(item['createdAt'] as String);
         return DateTime(date.year, date.month);
       }),
     ];
@@ -277,14 +285,24 @@ class FinanceWorkspaceService {
           return created.isBefore(monthEnd) &&
             (deletedAt == null || DateTime.parse(deletedAt).isAfter(monthEnd));
         }).map((item) {
-          final contributions = List<Map<String, dynamic>>.from(
+          final allContributions = List<Map<String, dynamic>>.from(
             (item['contributions'] as List? ?? []).map((value) => Map<String, dynamic>.from(value as Map)),
-          ).where((value) => DateTime.parse(value['date'] as String).isBefore(monthEnd)).toList();
+          );
+          final contributionsToDate = allContributions.where((value) =>
+            DateTime.parse(value['date'] as String).isBefore(monthEnd)
+          ).toList();
+          final contributionsThisMonth = contributionsToDate.where((value) {
+            final date = DateTime.parse(value['date'] as String);
+            return date.year == cursor.year && date.month == cursor.month;
+          }).toList();
           final initial = (item['initialSaved'] as num? ?? 0).toDouble();
-          final saved = initial + contributions.fold<double>(
+          final saved = initial + contributionsToDate.fold<double>(
             0, (sum, value) => sum + (value['amount'] as num).toDouble(),
           );
-          return {...item, 'saved': saved, 'contributions': contributions};
+          final savedThisMonth = contributionsThisMonth.fold<double>(
+            0, (sum, value) => sum + (value['amount'] as num).toDouble(),
+          );
+          return {...item, 'saved': saved, 'savedThisMonth': savedThisMonth, 'contributions': contributionsThisMonth};
         }).toList();
 
         existing.add({
