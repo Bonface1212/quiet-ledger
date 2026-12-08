@@ -13,7 +13,8 @@ import '../services/monthly_pdf_service.dart';
 import '../theme/app_theme.dart';
 
 class FinanceWorkspaceScreen extends ConsumerStatefulWidget {
-  const FinanceWorkspaceScreen({super.key});
+  final int initialTab;
+  const FinanceWorkspaceScreen({super.key, this.initialTab = 0});
 
   @override
   ConsumerState<FinanceWorkspaceScreen> createState() => _FinanceWorkspaceScreenState();
@@ -253,6 +254,7 @@ class _FinanceWorkspaceScreenState extends ConsumerState<FinanceWorkspaceScreen>
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
+      initialIndex: widget.initialTab.clamp(0, 7),
       length: 8,
       child: Scaffold(
         appBar: AppBar(
