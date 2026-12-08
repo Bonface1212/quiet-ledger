@@ -11,7 +11,10 @@ class QuietLedgerApp extends StatelessWidget {
     return MaterialApp(
       title: 'Quiet Ledger',
       theme: AppTheme.lightTheme,
-      home: const AppLockGate(child: HomeScreen()),
+      home: const HomeScreen(),
+      builder: (context, child) => AppLockGate(
+        child: child ?? const SizedBox.shrink(),
+      ),
       debugShowCheckedModeBanner: false,
     );
   }
