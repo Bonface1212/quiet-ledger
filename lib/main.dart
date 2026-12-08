@@ -5,6 +5,7 @@ import 'app/quiet_ledger_app.dart';
 import 'models/debt.dart';
 import 'models/ledger_entry.dart';
 import 'services/finance_workspace_service.dart';
+import 'services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,5 +21,6 @@ void main() async {
     debts: Hive.box<Debt>('debtsBox'),
   );
   await finance.archiveCompletedMonths();
+  await NotificationService.initialize();
   runApp(const ProviderScope(child: QuietLedgerApp()));
 }
