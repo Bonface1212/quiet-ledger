@@ -213,9 +213,12 @@ class FinanceWorkspaceService {
             return date.year == cursor.year && date.month == cursor.month;
           }).toList();
           if ((created.year == cursor.year && created.month == cursor.month) || repaymentEvents.isNotEmpty) {
+            final monthRepaid = repaymentEvents.fold<double>(
+              0, (sum, repayment) => sum + ((repayment['amount'] as num).toDouble()),
+            );
             monthLoans.add({
               'person': loan['person'], 'direction': loan['direction'],
-              'amount': loan['amount'], 'repaid': loan['repaid'],
+              'amount': loan['amount'], 'repaid': monthRepaid,
               'createdAt': loan['createdAt'], 'repayments': repaymentEvents,
               'note': loan['note'] ?? '',
             });
